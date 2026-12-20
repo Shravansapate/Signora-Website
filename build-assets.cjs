@@ -29,13 +29,15 @@ function assets() {
 }
 
 if (require.main === module) {
+  const output = process.argv.includes('--public') ? 'public' : 'dist';
   const files = assets();
   for (const [url,source] of files) {
-    const target = path.join('dist',url);
+    const target = path.join(output,url);
     if (!fs.statSync(source).size) throw new Error('Empty asset '+source);
+    if (path.resolve(source) === path.resolve(target)) continue;
     fs.mkdirSync(path.dirname(target),{recursive:true});
     fs.copyFileSync(source,target);
   }
-  console.log('Published '+files.size+' static assets to dist');
+  console.log('Published '+files.size+' static assets to '+output);
 }
 module.exports = assets;

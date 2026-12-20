@@ -72,7 +72,7 @@ test('Vercel keeps HTML in the function and publishes browser assets as static f
   assert.ok(config.functions['api/index.js'].includeFiles.length<=256);
   assert.match(config.functions['api/index.js'].includeFiles,/robots\.txt/);
   assert.match(config.functions['api/index.js'].includeFiles,/public\/sora-hero/);
-  assert.equal(config.outputDirectory,'dist');
+  assert.equal(config.outputDirectory,'public');
   const files=require('../build-assets.cjs')();
   for (const route of ['/brand.css','/vendor/gsap.min.js','/vendor/ScrollTrigger.min.js','/fonts/manrope.woff2',
     '/vendor/three/addons/utils/SkeletonUtils.js','/models/sora-master.glb','/animations/sora/desktop/frame_0600.webp',

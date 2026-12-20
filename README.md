@@ -25,7 +25,7 @@ Supporting images are stored in public/images. Their provenance and the exact bu
 
 ## Deploy to Vercel
 
-Use the repository root and Node.js 24 or newer. Vercel runs npm ci and npm run build. The configured output directory is dist. Leave dashboard overrides off. The build copies the assets listed in assets.cjs, including poster aliases, fonts, models and browser modules. It expands frame paths from the manifests and preserves sparse mobile numbering. Missing sources fail the build. Static files take precedence over the catch-all rewrite to api/index.js for HTML and API requests. Keep the generated directory out of Git.
+Use the repository root and Node.js 24 or newer. Vercel runs npm ci, lint and the asset builder with --public to materialize URLs in its public directory. Local npm run build stages a separate dist directory for verification. Leave dashboard overrides off. The build copies the assets listed in assets.cjs, including poster aliases, fonts, models and browser modules. It expands frame paths from the manifests and preserves sparse mobile numbering. Missing sources fail the build. Static files take precedence over the catch-all rewrite to api/index.js for HTML and API requests. Keep the generated directory out of Git.
 
 Set `SITE_URL` to the canonical production origin (for example, `https://www.example.com`) so canonical links and the sitemap use the public domain. Vercel's `VERCEL_URL` is used as a fallback for preview deployments.
 
