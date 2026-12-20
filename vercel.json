@@ -4,7 +4,7 @@
   "installCommand": "npm ci",
   "functions": {
     "api/index.js": {
-      "includeFiles": "{robots.txt,public/sora-hero.html,*.cjs,server.js}"
+      "includeFiles": "{robots.txt,public/sora-hero.html,*.cjs,server.js,node_modules/{svix,standardwebhooks}/**/*}"
     }
   },
   "rewrites": [

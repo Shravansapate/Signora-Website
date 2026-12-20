@@ -1,6 +1,6 @@
 'use strict';
 const {createHmac,timingSafeEqual}=require('node:crypto');
-const {Webhook}=require('svix');
+
 const {mailbox,businessMessage,customerMessage}=require('./contact-mail.cjs');
 
 // Resend owns the durable record. A browser can check just its signed receipt.
@@ -63,6 +63,7 @@ module.exports=function createVercelContact({config,env,resend,delivered,failed,
       if(size>65536)return [413,{}];
       chunks.push(chunk);
     }
+    const {Webhook}=await import('svix');
     try{
       event=new Webhook(env.RESEND_WEBHOOK_SECRET).verify(Buffer.concat(chunks).toString('utf8'),req.headers);
     }catch{return [401,{}]}

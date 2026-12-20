@@ -159,7 +159,7 @@ function createContact(env=process.env){
   let queue;
   if(config){
     try{queue=serverless ? require('./contact-vercel.cjs')({config,env,resend,delivered,failed,success,pending,retry,limited,allow}) : openQueue(config,directory)}
-    catch{console.warn(serverless?'Contact delivery disabled. Check serverless integration setup.':'Contact delivery disabled. Check private storage permissions.')}
+    catch(error){console.warn('Contact initialization failed',error.code||error.name)}
   }
   const clean=setInterval(()=>{for(const [k,b] of buckets)if(b.until<=Date.now())buckets.delete(k)},60000);
   clean.unref();
