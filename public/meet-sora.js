@@ -20,6 +20,7 @@ class Greeting extends ScrollSequence {
 
   configure() {
     if (this.destroyed || !this.manifest) return;
+    this.measureViewport();
     this.stopPreview();
     this.tween?.scrollTrigger?.kill();
     this.tween?.kill();

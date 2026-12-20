@@ -22,9 +22,15 @@ export class ScrollSequence {
     this.mobile = matchMedia('(max-width: 767px)');
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)');
     this.onMode = () => this.configure();
+    // A phone's toolbar or keyboard can resize the viewport mid-swipe.
+    // Keep the scroll geometry until the available width actually changes.
+    this.onWidthChange = () => {
+      if (innerWidth !== this.layoutWidth && this.mobile.matches && this.manifest && !this.destroyed)
+        this.configure();
+    };
     this.onVisibility = () => { if (!document.hidden && this.visible) this.schedule(); else { this.stopRequests(); this.trimCache(); } };
     this.onPageHide = event => { if (event.persisted) this.stopRequests(); else this.destroy(); };
-    this.onPageShow = () => { if (!this.destroyed) { this.ScrollTrigger.refresh(); this.schedule(); } };
+    this.onPageShow = event => { if (event.persisted && !this.destroyed) { this.ScrollTrigger.refresh(); this.schedule(); } };
   }
 
   async init() {
@@ -44,6 +50,8 @@ export class ScrollSequence {
         if (!config || !Number.isInteger(config.frameCount) || config.frameCount < 1 || config.frameCount > 10000 || !config.pattern?.includes('%04d') || !config.width || !config.height) throw new Error('Invalid sequence manifest');
       }
       if (this.destroyed) return this;
+      if (this.ScrollTrigger.isTouch === 1) this.ScrollTrigger.config({ignoreMobileResize:true});
+      window.addEventListener('resize', this.onWidthChange);
       this.mobile.addEventListener('change', this.onMode);
       this.reduced.addEventListener('change', this.onMode);
       document.addEventListener('visibilitychange', this.onVisibility);
@@ -82,8 +90,18 @@ export class ScrollSequence {
     });
   }
 
+  measureViewport() {
+    if (this.layoutWidth !== innerWidth) {
+      this.layoutWidth = innerWidth;
+      this.layoutHeight = innerHeight;
+    }
+    if (this.mobile.matches) this.root.style.setProperty('--phone-height', this.layoutHeight+'px');
+    else this.root.style.removeProperty('--phone-height');
+  }
+
   configure() {
     if (!this.manifest || this.destroyed) return;
+    this.measureViewport();
     const progress = this.tween?.scrollTrigger?.progress ?? this.progress;
     this.tween?.scrollTrigger?.kill();
     this.tween?.kill();
@@ -92,6 +110,10 @@ export class ScrollSequence {
     this.config = this.manifest[this.mode];
     this.budget = (this.mode === 'mobile' ? 24 : 64) * 1024 * 1024;
     this.root.dataset.sequenceMode = this.mode;
+    const sticky = this.mobile.matches && !this.reduced.matches;
+    this.root.classList.toggle('sequence-sticky',sticky);
+    if (sticky) this.root.style.setProperty('--hero-travel', Math.round(this.layoutHeight*this.distances.mobile/100)+'px');
+    else this.root.style.removeProperty('--hero-travel');
     this.root.classList.toggle('sequence-static', this.reduced.matches);
     this.chapters = [...this.root.querySelectorAll('.sequence-chapter')];
     this.resize();
@@ -108,8 +130,8 @@ export class ScrollSequence {
       onUpdate: () => this.update(state.progress),
       scrollTrigger: {
         trigger: this.root, start: 'top top',
-        end: () => `+=${Math.round(window.innerHeight * this.distances[this.mode] / 100)}`,
-        pin: this.root.querySelector('.sequence-stage'), scrub: 0.18,
+        end: () => '+=' + Math.round((sticky ? this.layoutHeight : innerHeight) * this.distances[this.mode] / 100),
+        pin: sticky ? false : this.root.querySelector('.sequence-stage'), scrub: 0.18,
         invalidateOnRefresh: true,
       },
     });
@@ -285,6 +307,10 @@ export class ScrollSequence {
     this.tween?.scrollTrigger?.kill(); this.tween?.kill();
     this.release();
     this.resizeObserver?.disconnect(); this.observer?.disconnect();
+    window.removeEventListener('resize', this.onWidthChange);
+    this.root.classList.remove('sequence-sticky');
+    this.root.style.removeProperty('--hero-travel');
+    this.root.style.removeProperty('--phone-height');
     this.mobile.removeEventListener('change', this.onMode);
     this.reduced.removeEventListener('change', this.onMode);
     document.removeEventListener('visibilitychange', this.onVisibility);

@@ -10,8 +10,7 @@ class ServicesSequence extends ScrollSequence {
     this.reel = root.querySelector('.service-reel');
     this.portrait = root.querySelector('.service-portrait');
     this.stacked = matchMedia('(max-width: 767px), (max-height: 610px)');
-    this.tallPhone = matchMedia('(max-width: 767px) and (min-height: 740px)');
-    this.tallPhone.addEventListener('change', this.onMode);
+
     this.stacked.addEventListener('change', this.onMode);
   }
 
@@ -21,6 +20,8 @@ class ServicesSequence extends ScrollSequence {
     this.tween?.kill();
     this.tween = null;
     this.release();
+    this.measureViewport();
+    this.track.classList.toggle('tall-phone',this.mobile.matches && this.layoutHeight>=740);
     this.track.classList.toggle('has-motion', !this.reduced.matches);
     if (this.reduced.matches) {
       this.config = null;
@@ -89,7 +90,7 @@ class ServicesSequence extends ScrollSequence {
   }
 
   destroy() {
-    this.tallPhone.removeEventListener('change',this.onMode);
+    this.track.classList.remove('tall-phone');
     this.stacked.removeEventListener('change',this.onMode);
     this.track.classList.remove('has-motion');
     super.destroy();

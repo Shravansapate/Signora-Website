@@ -312,24 +312,24 @@ body:has(.journey[open]){overflow:hidden}
  #services-title{font-size:clamp(48px,12vw,66px);margin-bottom:20px}
  #services .brand-section-copy p{width:100%;max-width:42ch;font-size:16px}
  .service-reel{width:100%;margin:24px 0}
- .service-portrait{width:min(176vw,128svh);left:auto;margin-left:50%;translate:-41% 0}
+ .service-portrait{width:min(176vw,calc(1.28 * var(--phone-height,100svh)));left:auto;margin-left:50%;translate:-41% 0}
  .brand-service-list{width:100%}
  .brand-service-list a{padding:18px 0;gap:12px}
  .brand-service-list h3{font-size:18px}
  .service-link{align-self:start}
  @media(prefers-reduced-motion:no-preference){
-  .has-motion .service-reel:after{content:'';display:block;height:125svh}
-  .has-motion .service-portrait{position:sticky;top:max(var(--nav-height),calc(50svh + 36px - min(49.5vw,36svh)))}
+  .has-motion .service-reel:after{content:'';display:block;height:var(--phone-height,100svh)}
+  .has-motion .service-portrait{position:sticky;top:max(var(--nav-height),calc(var(--phone-height,100svh) / 2 + 36px - min(49.5vw,calc(var(--phone-height,100svh) * .36))))}
  }
 }
 .service-feature,.service-focus{display:contents}
-@media(max-width:767px) and (min-height:740px) and (prefers-reduced-motion:no-preference){
- .has-motion .service-feature{display:block}
- .has-motion .service-focus{display:block;position:sticky;top:calc(var(--nav-height) + 32px)}
- .has-motion .service-feature:after{display:block;content:'';height:125svh}
- .has-motion .service-reel:after{display:none}
- .has-motion .service-portrait{position:relative;top:auto;width:min(176vw,calc(177svh - 700px))}
- .has-motion #services-title{font-size:clamp(46px,11vw,58px)}
+@media(max-width:767px) and (prefers-reduced-motion:no-preference){
+ .tall-phone.has-motion .service-feature{display:block}
+ .tall-phone.has-motion .service-focus{display:block;position:sticky;top:calc(var(--nav-height) + 32px)}
+ .tall-phone.has-motion .service-feature:after{display:block;content:'';height:var(--phone-height,100svh)}
+ .tall-phone.has-motion .service-reel:after{display:none}
+ .tall-phone.has-motion .service-portrait{position:relative;top:auto;width:min(176vw,calc(1.77 * var(--phone-height,100svh) - 700px))}
+ .tall-phone.has-motion #services-title{font-size:clamp(46px,11vw,58px)}
 }
 .services-track{display:block}
 

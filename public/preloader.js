@@ -280,7 +280,8 @@
       sibling.inert = false;
       if (sibling.localName === 'main') sibling.removeAttribute('aria-busy');
     }
-    if (Number.isFinite(initialScrollY) && scrollY !== initialScrollY) window.scrollTo(0, initialScrollY);
+    if (initialScrollY > 0 && scrollY === 0 && !location.hash)
+      window.scrollTo({top: initialScrollY, behavior:'instant'});
     window.ScrollTrigger?.refresh();
     window.dispatchEvent(new CustomEvent('signora:preloader:active', {detail: api.getSnapshot()}));
   }
