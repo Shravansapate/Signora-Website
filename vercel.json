@@ -4,7 +4,7 @@
   "installCommand": "npm ci",
   "functions": {
     "api/index.js": {
-      "includeFiles": "{robots.txt,public/sora-hero.html,signora_sora_{desktop/desktop,mobile/mobile}/**/*.webp,sora-*.glb,node_modules/three/examples/jsm/**/*.js,node_modules/three/build/*.js,node_modules/gsap/dist/*.js,node_modules/@fontsource-variable/*/files/*.woff2}"
+      "includeFiles": "{robots.txt,public/sora-hero.html}"
     }
   },
   "rewrites": [
@@ -12,5 +12,6 @@
       "source": "/(.*)",
       "destination": "/api/index?__signora_route=/$1"
     }
-  ]
+  ],
+  "outputDirectory": "dist"
 }

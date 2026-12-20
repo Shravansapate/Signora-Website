@@ -2,14 +2,16 @@
   "name": "signora-website",
   "version": "1.0.0",
   "private": true,
-  "engines": {"node": ">=24.0.0"},
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "start": "node server.js",
     "contact:verify": "node contact-api.cjs",
     "test:contact": "node --test tests/contact.unit.cjs",
     "test:vercel": "node --test tests/serverless.unit.cjs",
-    "build": "node --check server.js && node --check api/index.js && node --check public/preloader.js && node --check contact-api.cjs && node --check contact-mail.cjs && node --check public/contact.js && node --check site-content.cjs && node --check public/app.js && node --check public/scroll-sequence.js && node --check public/sequence-init.js && node --check public/services-sequence.js && node --check public/brand.js && node --check public/sora-viewer.js && node --check public/meet-sora.js",
-    "lint": "node --check server.js && node --check api/index.js && node --check public/preloader.js && node --check contact-api.cjs && node --check contact-mail.cjs && node --check public/contact.js && node --check site-content.cjs && node --check public/app.js && node --check public/scroll-sequence.js && node --check public/sequence-init.js && node --check public/services-sequence.js && node --check public/brand.js && node --check public/sora-viewer.js && node --check public/meet-sora.js",
+    "build": "npm run lint && node build-assets.cjs",
+    "lint": "node --check server.js && node --check api/index.js && node --check public/preloader.js && node --check contact-api.cjs && node --check contact-mail.cjs && node --check public/contact.js && node --check site-content.cjs && node --check public/app.js && node --check public/scroll-sequence.js && node --check public/sequence-init.js && node --check public/services-sequence.js && node --check public/brand.js && node --check public/sora-viewer.js && node --check public/meet-sora.js && node --check assets.cjs && node --check build-assets.cjs",
     "test": "playwright test"
   },
   "dependencies": {

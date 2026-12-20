@@ -25,7 +25,7 @@ Supporting images are stored in public/images. Their provenance and the exact bu
 
 ## Deploy to Vercel
 
-Import the repository as a Vercel project. `vercel.json` builds with `npm ci` and `npm run build`, serves files under `public/` as static assets, and routes the server-rendered pages, contact endpoints and SORA sequence frames through the Node.js function in `api/index.js`. The function bundles the out-of-public SORA frame sequences and GLB files it reads at runtime. The project requires Node.js 24 or newer.
+Use the repository root and Node.js 24 or newer. Vercel runs npm ci and npm run build. The configured output directory is dist. Leave dashboard overrides off. The build copies the assets listed in assets.cjs, including poster aliases, fonts, models and browser modules. It expands frame paths from the manifests and preserves sparse mobile numbering. Missing sources fail the build. Static files take precedence over the catch-all rewrite to api/index.js for HTML and API requests. Keep the generated directory out of Git.
 
 Set `SITE_URL` to the canonical production origin (for example, `https://www.example.com`) so canonical links and the sitemap use the public domain. Vercel's `VERCEL_URL` is used as a fallback for preview deployments.
 

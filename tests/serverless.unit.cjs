@@ -65,11 +65,23 @@ test('Vercel function routes sitemap and rejects an invalid rewritten path',()=>
   assert.equal(request('/api/index?__signora_route=%2F%2Fexample.com').statusCode,400);
 });
 
-test('Vercel config includes runtime-loaded SORA assets and the Node handler',()=>{
+test('Vercel keeps HTML in the function and publishes browser assets as static files',()=>{
   const config=JSON.parse(fs.readFileSync(path.join(__dirname,'..','vercel.json'),'utf8'));
   assert.equal(typeof handleRequest,'function');
   assert.ok(config.functions['api/index.js']);
   assert.ok(config.functions['api/index.js'].includeFiles.length<=256);
   assert.match(config.functions['api/index.js'].includeFiles,/robots\.txt/);
-  assert.match(config.functions['api/index.js'].includeFiles,/signora_sora_\{desktop\/desktop,mobile\/mobile\}/);
+  assert.match(config.functions['api/index.js'].includeFiles,/public\/sora-hero/);
+  assert.equal(config.outputDirectory,'dist');
+  const files=require('../build-assets.cjs')();
+  for (const route of ['/brand.css','/vendor/gsap.min.js','/vendor/ScrollTrigger.min.js','/fonts/manrope.woff2',
+    '/vendor/three/addons/utils/SkeletonUtils.js','/models/sora-master.glb','/animations/sora/desktop/frame_0600.webp',
+    '/animations/sora/mobile/frame_0300.webp']) assert.ok(files.has(route),route);
+  for (const reel of ['meet-sora','services']) {
+    for (const size of ['','mobile/']) {
+      const prefix='/frames/'+reel+'/'+size;
+      assert.equal(files.get(prefix+'poster.webp'),files.get(prefix+'frame_0001.webp'));
+    }
+  }
+  for(const [url,file] of files) assert.ok(fs.existsSync(file),url);
 });

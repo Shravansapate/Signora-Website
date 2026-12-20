@@ -16,3 +16,5 @@ brand-*.jpg
 *.sqlite-*
 test-results-*/
 .vercel/
+
+/dist/
