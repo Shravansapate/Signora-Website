@@ -1,0 +1,13 @@
+﻿# Skill usage
+
+The local skill catalog was inspected. The frontend taste and unslop instructions informed clear openings, restrained color, editorial layouts, plain language and avoidance of unsupported claims. The SEO hub informed descriptive routes and semantic page structure. Sculta documentation was inspected: it provides a separate mesh generation engine, but no local Sculta or Blender executable was found, so no mesh was produced. No skill scripts or untrusted repositories were executed.
+
+Installed skill folders include ponytail, impeccable, hallmark, GSAP, hyperframes, motion-design, threejs, caveman, egm, graphify and agent-reach. They were not fully evaluated or applied in this prototype. Genjutsu was not found in the inspected skill catalog. The requested exhaustive discovery and application of all relevant repository documentation remains incomplete.
+
+## SORA sequence implementation
+Read and applied the installed GSAP skill and animation-performance skill. GSAP guidance informed a single pinned scrubbed tween, plugin registration and explicit cleanup. Performance guidance informed direct DOM transform/opacity updates, on-demand rAF drawing, a capped bitmap cache, adaptive decode size and a DPR cap. The previously read taste and unslop guidance informed the quiet framing and separation of text from the supplied character imagery. Sculta was unnecessary for this task because finished image sequences were supplied. No additional model was generated. The End Speciesism reference and GSAP documentation URL were consulted; no content or design assets were copied. Reference: https://endspeciesism.org/ and https://gsap.com/docs/v3/Plugins/ScrollTrigger/ .
+
+Reference hero refinement: reused the already-read taste guidance for typography fitting, meaningful actions and responsive visual QA. The user's explicit reference takes precedence over the skill's generic recommendations against lime italics and pill controls. Michroma and Space Grotesk WOFF2 files were downloaded from Google Fonts and are served locally; their SIL Open Font License files are included.
+
+## Six-screen design and supplied 3D assets
+Applied the already-read taste instructions to typography, composition and responsive QA. Read the Three.js loader skill to integrate GLTFLoader, a loading manager, native clips and model lifecycle management. Read and applied the imagegen skill; generated supporting editorial, multi-panel industry and contact artwork with the built-in tool. Copied optimized WebP assets into public/images; prompts are retained in ASSET_PROVENANCE.md. All three user-provided GLBs are used: mobile/desktop optimized selection and master Studio detail. No substitute model was generated, and no expressive gesture is labeled ISL.

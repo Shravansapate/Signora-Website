@@ -1,0 +1,17 @@
+node_modules/
+test-results/
+test-results-rerun/
+playwright-report/
+sequence-test-results.json
+sequence-desktop.png
+.env
+hero-reference-*.png
+brand-*.png
+brand-*.jpg
+
+.env.*
+!.env.example
+.contact-data/
+*.sqlite
+*.sqlite-*
+test-results-*/

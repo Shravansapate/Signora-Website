@@ -1,0 +1,3 @@
+﻿const {spawn}=require('node:child_process');
+const server=spawn(process.execPath,['server.js'],{env:{...process.env,PORT:'39871'}});
+server.stdout.once('data',async()=>{try{for(const path of ['/','/solutions','/solutions/chat','/solutions/voice','/solutions/agents','/solutions/jarvis','/solutions/automate','/solutions/translation','/industries','/about','/contact','/privacy','/terms','/not-found']){const res=await fetch('http://localhost:39871'+path);console.log(path,res.status)}const res=await fetch('http://localhost:39871/contact',{method:'POST'});console.log('POST /contact',res.status)}finally{server.kill()}});

@@ -1,0 +1,70 @@
+:root{--background:#0b0d10;--surface:#171a20;--ivory:#f5f3ed;--accent:#c6f65d;--titanium:#a4abb5;--muted:#737b88;--white:#fff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--background);color:var(--ivory);font-family:Arial,sans-serif}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit}
+button,a,select{cursor:pointer}
+:focus-visible{outline:3px solid #97c92c;outline-offset:5px}
+.skip{position:fixed;top:-100px;background:#c6f65d;color:#000;padding:12px;z-index:100}
+.skip:focus{top:0}
+.header{height:90px;display:flex;align-items:center;justify-content:space-between;padding:0 5.5%;border-bottom:1px solid #ffffff1c;position:absolute;z-index:5;width:100%}
+.logo{font-size:30px;font-weight:700;letter-spacing:-2px}
+.logo span{color:var(--accent);font-size:19px;vertical-align:top;margin-left:3px}
+.header nav{display:flex;gap:38px;font-size:13px;color:#c8c9c7}
+.header nav a:hover,.text-link:hover{color:#a4cf42}
+.nav-cta{border:1px solid #707476;padding:14px 19px;font-size:13px}
+.nav-cta span{margin-left:22px}
+.menu{display:none}
+.overline,.demo-head{font-family:monospace;font-size:10px;letter-spacing:.13em}
+h1,h2,h3,p{margin-top:0}
+h1,h2,h3{font-weight:500;letter-spacing:-.055em}
+h1{font-size:clamp(65px,7.6vw,145px);line-height:.95;margin:34px 0}
+h1 em,h2 em{font-family:Georgia,serif;font-weight:400}
+em{font-style:italic}
+.button{display:inline-flex;align-items:center;justify-content:space-between;gap:45px;border:0;padding:19px 22px;font-size:13px;font-weight:bold;min-height:54px}
+.primary{background:var(--accent);color:#10150a}
+.button:hover{background:#d7ff8b}
+.text-link{display:inline-block;font-size:14px;border-bottom:1px solid currentColor;padding-bottom:8px}
+section:not(.hero):not(.page-hero){padding:110px 5.5%}
+.overline{color:#8c9c77;margin-bottom:28px}
+.demo{background:#1d2220;border:1px solid #3b4540;padding:25px;color:#f5f3ed}
+.demo-head{display:flex;justify-content:space-between;color:#9cac99;border-bottom:1px solid #48504b;padding-bottom:18px}
+.demo-body{min-height:220px;padding:35px 0}
+.bubble{font-size:14px!important;line-height:1.5!important;padding:15px;max-width:80%!important;color:#e6ece3!important;background:#343d38}
+.customer{margin-left:auto;background:#c6f65d;color:#16200e!important}
+.demo-actions{border-top:1px solid #48504b;padding-top:18px;display:flex;flex-wrap:wrap;gap:8px}
+.demo-actions span{width:100%;font-size:11px;color:#aab1a8;margin-bottom:6px}
+.demo-actions button{background:transparent;color:#e7ede4;border:1px solid #707c70;padding:9px}
+footer{padding:75px 5.5% 25px;background:#101310;color:#f5f3ed}
+.footer-top{display:flex;justify-content:space-between;padding-bottom:100px}
+.footer-top p{color:#929b92;margin-top:20px}
+.footer-links{display:flex;gap:100px}
+.footer-links div{display:flex;flex-direction:column;gap:8px;font-size:14px}
+.footer-links a{display:flex;align-items:center;min-height:32px}
+.footer-links a:hover{color:var(--brand-lime)}
+.footer-links small{font:700 12px Manrope,sans-serif;letter-spacing:.09em;color:#afbba9;margin-bottom:10px}
+.footer-bottom{border-top:1px solid #454c45;padding-top:22px;display:flex;justify-content:space-between;font:12px Manrope,sans-serif;color:#a6b1a4}
+.page-hero{padding:180px 12% 100px;min-height:75vh}
+.page-hero h1{max-width:1100px}
+.page-hero>p:not(.overline){max-width:650px;color:#b4bbb4;font-size:19px;line-height:1.7}
+.trap{position:absolute;left:-9999px}
+@media(max-width:800px){.header{height:72px}
+.header nav{display:none;position:absolute;top:72px;left:0;right:0;background:#171c18;padding:25px;flex-direction:column}
+.header nav.open{display:flex}
+.nav-cta{margin-left:auto;margin-right:16px}
+.menu{display:block;background:none;color:white;border:0;padding:12px}
+section:not(.hero):not(.page-hero){padding:80px 6%}
+.footer-links{gap:35px}
+.footer-top{gap:45px;flex-wrap:wrap}
+.page-hero{padding:150px 6% 80px}
+.page-hero h1{font-size:clamp(52px,11vw,85px)}
+.footer-bottom{gap:20px}
+.demo{padding:18px}
+.demo-head{font-size:9px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}
+*,*::before,*::after{transition:none!important;animation:none!important}
+}.brand-tagline{display:none}
+
+

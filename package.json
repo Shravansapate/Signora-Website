@@ -1,0 +1,23 @@
+{
+  "name": "signora-website",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {"node": ">=24.0.0"},
+  "scripts": {
+    "start": "node server.js",
+    "contact:verify": "node contact-api.cjs",
+    "test:contact": "node --test tests/contact.unit.cjs",
+    "build": "node --check server.js && node --check public/preloader.js && node --check contact-api.cjs && node --check contact-mail.cjs && node --check public/contact.js && node --check site-content.cjs && node --check public/app.js && node --check public/scroll-sequence.js && node --check public/sequence-init.js && node --check public/services-sequence.js && node --check public/brand.js && node --check public/sora-viewer.js && node --check public/meet-sora.js",
+    "lint": "node --check server.js && node --check public/preloader.js && node --check contact-api.cjs && node --check contact-mail.cjs && node --check public/contact.js && node --check site-content.cjs && node --check public/app.js && node --check public/scroll-sequence.js && node --check public/sequence-init.js && node --check public/services-sequence.js && node --check public/brand.js && node --check public/sora-viewer.js && node --check public/meet-sora.js",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "gsap": "^3.15.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

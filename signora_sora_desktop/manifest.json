@@ -1,0 +1,22 @@
+{
+  "duration": 10,
+  "sourceFps": 24,
+  "interpolation": "linear frame blending; final frames held as needed",
+  "poster": "poster.webp",
+  "desktop": {
+    "frameCount": 600,
+    "fps": 60,
+    "width": 1920,
+    "height": 1080,
+    "pattern": "desktop/frame_%04d.webp",
+    "startIndex": 1
+  },
+  "mobile": {
+    "frameCount": 300,
+    "fps": 30,
+    "width": 1280,
+    "height": 720,
+    "pattern": "mobile/frame_%04d.webp",
+    "startIndex": 1
+  }
+}
