@@ -7,8 +7,9 @@
     "start": "node server.js",
     "contact:verify": "node contact-api.cjs",
     "test:contact": "node --test tests/contact.unit.cjs",
-    "build": "node --check server.js && node --check public/preloader.js && node --check contact-api.cjs && node --check contact-mail.cjs && node --check public/contact.js && node --check site-content.cjs && node --check public/app.js && node --check public/scroll-sequence.js && node --check public/sequence-init.js && node --check public/services-sequence.js && node --check public/brand.js && node --check public/sora-viewer.js && node --check public/meet-sora.js",
-    "lint": "node --check server.js && node --check public/preloader.js && node --check contact-api.cjs && node --check contact-mail.cjs && node --check public/contact.js && node --check site-content.cjs && node --check public/app.js && node --check public/scroll-sequence.js && node --check public/sequence-init.js && node --check public/services-sequence.js && node --check public/brand.js && node --check public/sora-viewer.js && node --check public/meet-sora.js",
+    "test:vercel": "node --test tests/serverless.unit.cjs",
+    "build": "node --check server.js && node --check api/index.js && node --check public/preloader.js && node --check contact-api.cjs && node --check contact-mail.cjs && node --check public/contact.js && node --check site-content.cjs && node --check public/app.js && node --check public/scroll-sequence.js && node --check public/sequence-init.js && node --check public/services-sequence.js && node --check public/brand.js && node --check public/sora-viewer.js && node --check public/meet-sora.js",
+    "lint": "node --check server.js && node --check api/index.js && node --check public/preloader.js && node --check contact-api.cjs && node --check contact-mail.cjs && node --check public/contact.js && node --check site-content.cjs && node --check public/app.js && node --check public/scroll-sequence.js && node --check public/sequence-init.js && node --check public/services-sequence.js && node --check public/brand.js && node --check public/sora-viewer.js && node --check public/meet-sora.js",
     "test": "playwright test"
   },
   "dependencies": {

@@ -7,6 +7,7 @@ const envFile=path.join(__dirname,'.env');
 if(fs.existsSync(envFile)) process.loadEnvFile(envFile);
 const contactAPI=require('./contact-api.cjs').createContact();
 const sequenceHero = fs.readFileSync(path.join(__dirname, 'public/sora-hero.html'), 'utf8');
+const robotsPolicy = fs.readFileSync(path.join(__dirname, 'robots.txt'), 'utf8').trim();
 // Explicit asset routes keep source sequences in place and avoid exposing the workspace.
 const sequenceAssets = {
  '/style.css': ['public/style.css','text/css'],
@@ -176,7 +177,8 @@ const descriptions={
  '/contact':'Discuss a project or partnership with Signora AI. Share the workflow you want to improve and the AI services you are exploring.',
  ...Object.fromEntries(Object.entries(products).map(([key,p])=>['/solutions/'+key,p[2]]))
 };
-const publicSite=process.env.SITE_URL || process.env.CONTACT_PUBLIC_ORIGIN;
+const publicSite=process.env.SITE_URL || process.env.CONTACT_PUBLIC_ORIGIN ||
+ (process.env.VERCEL_URL ? 'https://'+process.env.VERCEL_URL : null);
 const siteOrigin=publicSite ? new URL(publicSite).origin : null;
 function acceptsGzip(req){
  return /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding']||'');
@@ -204,9 +206,15 @@ ${Object.hasOwn(descriptions,url)?`
 <meta name="twitter:card" content="summary_large_image">
 ${url==='/'?'<script type="application/ld+json">'+JSON.stringify(schema)+'</script>':''}`:'<meta name="robots" content="noindex">'}
 <link rel="stylesheet" href="/style.css">${url==='/solutions/chat'?'<script src="/app.js" defer></script>':''}<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script><script type="module" src="/brand.js"></script>${body.includes("data-sora-sequence") ? '<link rel="preload" href="/animations/sora/poster.webp" as="image" fetchpriority="high"><link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/sequence.css"><script src="/vendor/gsap.min.js" defer></script><script src="/vendor/ScrollTrigger.min.js" defer></script><script type="module" src="/sequence-init.js"></script>' : ''}<link rel="stylesheet" href="/brand.css">${body.includes("<meet-sora") ? '<link rel="stylesheet" href="/meet-sora.css">' : ""}</head><body>${preloaderMarkup}<a class="skip" href="#main">Skip to content</a>${nav}${body}${footer}</body></html>`}
-http.createServer((req,res)=>{
+const handleRequest=(req,res)=>{
  let url;
- try {url=new URL(req.url,'http://localhost').pathname}
+ try {
+  const requestUrl=new URL(req.url,'http://localhost');
+  url=requestUrl.pathname==='/api/index'
+   ? requestUrl.searchParams.get('__signora_route') || requestUrl.pathname
+   : requestUrl.pathname;
+  if(!url.startsWith('/') || url.startsWith('//')) throw new Error('Invalid request path');
+ }
  catch {res.writeHead(400);return res.end()}
  if(serveSequenceAsset(url,req,res))return;
  if(url==='/api/contact'||url==='/api/contact/status'||(req.method==='POST'&&url==='/contact')){
@@ -217,7 +225,7 @@ http.createServer((req,res)=>{
  const origin=siteOrigin || (local?'http://'+host:'http://localhost:'+(process.env.PORT||3000));
  if(url==='/robots.txt'){
   res.writeHead(200,{'Content-Type':'text/plain'});
-  return res.end('User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: '+origin+'/sitemap.xml\n');
+  return res.end(robotsPolicy+'\nSitemap: '+origin+'/sitemap.xml\n');
  }
  if(url==='/sitemap.xml'){
   res.writeHead(200,{'Content-Type':'application/xml; charset=utf-8'});
@@ -235,4 +243,10 @@ http.createServer((req,res)=>{
  const stream=createGzip({level:4});
  pipeline(stream,res,err=>{if(err)res.destroy()});
  stream.end(document);
-}).listen(process.env.PORT||3000,()=>console.log('Signora running on http://localhost:'+(process.env.PORT||3000)));
+};
+
+if(require.main===module){
+ http.createServer(handleRequest).listen(process.env.PORT||3000,()=>console.log('Signora running on http://localhost:'+(process.env.PORT||3000)));
+}
+
+module.exports=handleRequest;

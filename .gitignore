@@ -15,3 +15,4 @@ brand-*.jpg
 *.sqlite
 *.sqlite-*
 test-results-*/
+.vercel/

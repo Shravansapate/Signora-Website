@@ -57,3 +57,9 @@ Follow-up verification: the focused crop browser regression and desktop/mobile v
 Removed four frame ZIPs after confirming every archive entry exactly matches an active sequence file, 39 unreferenced browser screenshots, seven ignored Playwright result directories, two ignored sequence artifacts, and an unserved Google Fonts stylesheet. This removed 146,846,224 bytes (about 140 MiB) before the final test run. No direct package dependency was unused; SORA frame folders, manifests, GLBs, fonts and licenses, caching code, and test scripts were retained. Machine-specific generated-image paths were removed from asset provenance before publishing.
 
 Post-cleanup `npm run build`, `npm run lint`, and all four contact tests pass. The full Playwright run had 22/24 passing: the desktop sequence-mapping timeout passed when rerun alone, while the 360px fullscreen assertion still reports a 345px media width. The latter predates and is unrelated to cleanup.
+
+## Vercel deployment configuration — 20 December 2026
+
+Added a Node.js function adapter and Vercel rewrite configuration for the existing server-rendered routes. Runtime-loaded hero frames, GLBs, GSAP/Three.js modules and locally served fonts are covered by the function include glob; its 237-character pattern resolves to about 71.6 MB of files, below Vercel's 256-character glob constraint. Static files in `public/` remain Vercel static assets. Preview canonical URLs fall back to `VERCEL_URL`; set `SITE_URL` for the production domain.
+
+Build and lint syntax checks pass, as do the three serverless route/config tests and four contact tests. The full Playwright run had 23/24 passing; the existing 360px sequence width assertion still reports 345px. Contact submissions remain unavailable on Vercel until the SQLite queue and polling worker are moved to durable managed storage and a persistent worker; this limitation is documented in README.

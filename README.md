@@ -22,3 +22,11 @@ The homepage now follows the supplied six-screen direction: the existing fullscr
 The SORA playground uses your supplied GLBs through Three.js. It downloads no model until the visitor activates it. Optimized mode selects sora-mobile.glb on phones and sora-desktop.glb on larger screens; Studio detail selects sora-master.glb. Keep all three files beside server.js for deployment. Rotation, zoom, reset and built-in expressions work with mouse or keyboard. Reduced motion uses a static expression pose. Model requests, GPU resources, listeners and render loops are disposed on teardown. Scene lighting and ceramic roughness are tuned at runtime; the source GLBs remain unchanged.
 
 Supporting images are stored in public/images. Their provenance and the exact built-in image-generation prompts are documented in ASSET_PROVENANCE.md. These scenes illustrate the brand and use cases; they are not claimed deployments or office photographs.
+
+## Deploy to Vercel
+
+Import the repository as a Vercel project. `vercel.json` builds with `npm ci` and `npm run build`, serves files under `public/` as static assets, and routes the server-rendered pages, contact endpoints and SORA sequence frames through the Node.js function in `api/index.js`. The function bundles the out-of-public SORA frame sequences and GLB files it reads at runtime. The project requires Node.js 24 or newer.
+
+Set `SITE_URL` to the canonical production origin (for example, `https://www.example.com`) so canonical links and the sitemap use the public domain. Vercel's `VERCEL_URL` is used as a fallback for preview deployments.
+
+The current contact queue uses SQLite and an in-process polling worker, which require persistent storage and a continuously running process. Vercel Functions have ephemeral filesystems and can be suspended between requests, so contact submissions remain unavailable (HTTP 503) there until the queue is migrated to durable managed storage and a persistent worker. Do not configure email credentials with the expectation that this existing SQLite queue will work on Vercel.
