@@ -1,5 +1,6 @@
 // Explicit asset routes keep source sequences in place and avoid exposing the workspace.
 const sequenceAssets = {
+ '/favicon.ico': ['public/favicon.ico','image/x-icon'],
  '/style.css': ['public/style.css','text/css'],
  '/app.js': ['public/app.js','text/javascript'],
  '/contact.js': ['public/contact.js','text/javascript'],

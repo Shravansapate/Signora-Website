@@ -2,6 +2,8 @@ const { test, expect } = require('@playwright/test');
 const stats = page => page.evaluate(()=>document.querySelector('[data-sora-sequence]').scrollSequence.getStats());
 async function ready(page) {
  await page.goto('/');
+ // The preloader restores scroll position and releases the scrollbar gutter on exit.
+ await page.waitForSelector('html:not(.preloader-active):not(.preloader-revealing)',{timeout:16000});
  await expect.poll(async()=>(await stats(page))?.drawn).toBe(0);
 }
 async function seek(page, progress, frameCount) {
