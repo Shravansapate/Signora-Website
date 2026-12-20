@@ -65,7 +65,9 @@ module.exports=function createVercelContact({config,env,resend,delivered,failed,
     }
     const {Webhook}=await import('svix');
     try{
-      event=new Webhook(env.RESEND_WEBHOOK_SECRET).verify(Buffer.concat(chunks).toString('utf8'),req.headers);
+      const raw=Buffer.concat(chunks).toString('utf8');
+      new Webhook(env.RESEND_WEBHOOK_SECRET).verify(raw,req.headers);
+      event=JSON.parse(raw);
     }catch{return [401,{}]}
     if(event.type!=='email.delivered'||!event.data?.tags?.signora_ref)return [200,{}];
     const age=Date.now()-Date.parse(event.created_at);

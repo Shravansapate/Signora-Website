@@ -114,6 +114,14 @@ test('Vercel uses no disk queue, rejects forged receipts and retries with the sa
    body:JSON.stringify(body)});
  assert.equal((await post('/status',{reference:'0'.repeat(36)+'.'+time+'.'+'0'.repeat(64)})).status,400);
  assert.equal((await post('/webhook',{type:'email.delivered'})).status,401);
+ const {Webhook}=await import('svix');
+ const raw=JSON.stringify({type:'signora.healthcheck',data:{}});
+ const now=new Date(),id='msg_health';
+ const signature=new Webhook(env.RESEND_WEBHOOK_SECRET).sign(id,now,raw);
+ const signed=await localFetch(origin+'/webhook',{method:'POST',body:raw,headers:{
+   'svix-id':id,'svix-signature':signature,'svix-timestamp':String(Math.floor(now.getTime()/1000))
+ }});
+ assert.equal(signed.status,200);
  assert.equal(attempts.length,0);
  assert.equal((await post('/',data)).status,502);
  handler=createContact(env);
