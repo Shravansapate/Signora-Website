@@ -6,16 +6,16 @@
   "desktop": {
     "frameCount": 600,
     "fps": 60,
-    "width": 1920,
-    "height": 1080,
+    "width": 1440,
+    "height": 810,
     "pattern": "desktop/frame_%04d.webp",
     "startIndex": 1
   },
   "mobile": {
     "frameCount": 300,
     "fps": 30,
-    "width": 1280,
-    "height": 720,
+    "width": 960,
+    "height": 540,
     "pattern": "mobile/frame_%04d.webp",
     "startIndex": 1
   }

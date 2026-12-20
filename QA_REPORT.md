@@ -1,5 +1,24 @@
 ﻿# QA report
 
+## Scroll sequence performance update
+
+The SORA hero retains its complete 600-frame desktop/60 fps and 300-frame mobile/30 fps sequences. All three scroll-driven sequences now use display-sized WebP delivery variants (1440×810 desktop; 960×540 mobile), while the original source images remain unchanged. The shared renderer coalesces scroll state, frame scheduling, chapter-copy updates and canvas drawing into a single animation-frame callback.
+
+For manifest-selected sequence frames, the delivered payload drops from 136,605,018 to 88,643,720 bytes (47,961,298 bytes / 35.1% saved): SORA 39,822,026→26,573,912 (33.3%), Services 34,373,670→23,280,078 (32.3%), and Meet SORA 62,409,322→38,789,730 (37.9%). The 88,643,720-byte derivative set is stored alongside the unchanged originals. Representative frame comparisons across all three reels measured SSIM 0.9883–0.9958; this samples image fidelity and is not a full-sequence visual certification.
+
+Lighthouse 13.9.1 before/after context:
+
+| Environment | Viewport | Performance | FCP | LCP | TBT | CLS | Speed Index | Total bytes |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Before, production site | Desktop | 68 | 946 ms | 2,961 ms | 199 ms | 0.0253 | 3,367 ms | 1,537,111 |
+| Before, production site | Mobile | 92 | 927 ms | 927 ms | 317 ms | 0.0090 | 3,048 ms | 814,200 |
+| After, local preview after Vercel `--public` build | Desktop | 99 | 337 ms | 826 ms | 21 ms | 0.0100 | 963 ms | 1,099,153 |
+| After, local preview after Vercel `--public` build | Mobile | 96 | 1,057 ms | 1,057 ms | 216 ms | 0.0090 | 2,341 ms | 795,633 |
+
+The Lighthouse before/after runs use different origins (production versus localhost), so the scores and page-level timings are directional, not a controlled comparison. The production site has not been deployed with these changes; no field Core Web Vitals or physical-device 60 fps claim is made.
+
+Validation: `npm test` passes all 26 Playwright tests, covering six responsive widths, 4× CPU-throttled scroll, delayed frame responses, missing-frame fallback, cache bounds, reduced motion and resource disposal. `npm run build`, `npm run test:vercel` (3/3), and `npm run test:contact` (5/5) pass. The exact Vercel `--public` build published 2,287 assets; local HTTP smoke checks returned 200 for the homepage and optimized hero, Services and Meet SORA frames. Contact integration is unchanged. A pre-existing local preview exited with SQLite `database is locked` during concurrent testing; all contact tests passed again when run sequentially.
+
 ## SORA hero verification — 20 December 2026
 
 Seven Playwright tests passed in Microsoft Edge Chromium on this Windows workspace. The suite verifies:

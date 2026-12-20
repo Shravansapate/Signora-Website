@@ -14,11 +14,13 @@ function serveSequenceAsset(url, req, res) {
  let entry = sequenceAssets[url];
  if (/^\/frames\/meet-sora\/(?:mobile\/)?frame_\d{4}\.webp$/.test(url)) entry = ['public'+url,'image/webp'];
  if (/^\/frames\/services\/(?:mobile\/)?frame_\d{4}\.webp$/.test(url)) entry = ['public'+url,'image/webp'];
+ const optimizedFrame=url.match(/^\/frames\/(meet-sora|services)\/optimized\/(desktop|mobile)\/frame_(\d{4})\.webp$/);
+ if(optimizedFrame) entry=[`public/frames/${optimizedFrame[1]}/optimized/${optimizedFrame[2]}/frame_${optimizedFrame[3]}.webp`,'image/webp'];
  const artwork = url.match(/^\/images\/([a-z0-9-]+\.webp)$/);
  if (artwork) entry = [`public/images/${artwork[1]}`, 'image/webp'];
  const addon = url.match(/^\/vendor\/three\/addons\/([a-zA-Z0-9_/-]+\.js)$/);
  if (addon) entry = [`node_modules/three/examples/jsm/${addon[1]}`, 'text/javascript'];
- if (frame) entry = [`signora_sora_${frame[1]}/${frame[1]}/frame_${frame[2]}.webp`, 'image/webp'];
+ if (frame) entry = [`signora_sora_${frame[1]}_optimized/${frame[1]}/frame_${frame[2]}.webp`, 'image/webp'];
  if (!entry) return false;
  const filename = path.join(__dirname, entry[0]);
  fs.stat(filename, (error, stat) => {
@@ -115,7 +117,7 @@ const preloaderMarkup = `<section class="signora-preloader" id="signora-preloade
  </div>
  <span class="preloader-edge" aria-hidden="true"></span>
 </section>`;
-const footer = `<footer><div class="footer-top"><div><a class="logo" href="/">signora<span>✳</span></a><p>Intelligence, made human.</p></div><div class="footer-links"><div><small>EXPLORE</small><a href="/solutions">Solutions</a><a href="/industries">Industries</a><a href="/about">Our Story</a></div><div><small>CONNECT</small><a href="/contact">Start a conversation</a><a href="https://www.instagram.com/signora_ai/" target="_blank" rel="noopener noreferrer" aria-label="Instagram @signora_ai (opens in a new tab)">Instagram<span aria-hidden="true">&nbsp;&#8599;</span></a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></div></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} Signora AI</span><span>Designed for a more human future.</span></div></footer>`;
+const footer = `<footer><div class="footer-top"><div><a class="logo" href="/">signora<span>✳</span></a><p>Intelligence, made human.</p></div><div class="footer-links"><div><small>EXPLORE</small><a href="/solutions">Solutions</a><a href="/industries">Industries</a><a href="/about">Our Story</a></div><div><small>CONNECT</small><a href="/contact">Start a conversation</a><a class="footer-social" href="https://www.instagram.com/signora_ai/" target="_blank" rel="noopener noreferrer" aria-label="Follow Signora AI on Instagram (opens in a new tab)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".75" fill="currentColor" stroke="none"/></svg><span>Follow us on Instagram</span><span aria-hidden="true">&nbsp;&#8599;</span></a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></div></div><div class="footer-bottom"><span>© ${new Date().getFullYear()} Signora AI</span><span>Designed for a more human future.</span></div></footer>`;
 const demo = `<div class="demo" id="demo"><div class="demo-head"><span>● &nbsp; SIGNORA CHAT</span><span>EXAMPLE / NOT LIVE AI</span></div><div class="demo-body"><p class="bubble customer">Hi, can I book an appointment?</p><p class="bubble answer" id="answer" aria-live="polite">Of course. Our example clinic is open Monday to Friday, 9 am–5 pm. Please contact the front desk to arrange a time.</p></div><div class="demo-actions"><span>Try an example question</span><button data-answer="hours">What are your hours?</button><button data-answer="booking">How do I book?</button></div></div>`;
 const site = require('./site-content.cjs')({products, industries, demo, sequenceHero, esc});
 const home = site.home();

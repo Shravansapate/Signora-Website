@@ -193,13 +193,13 @@
     479
   ],
   "desktop": {
-    "pattern": "/frames/services/frame_%04d.webp",
+    "pattern": "/frames/services/optimized/desktop/frame_%04d.webp",
     "frameCount": 190,
-    "width": 1920,
-    "height": 1080
+    "width": 1440,
+    "height": 810
   },
   "mobile": {
-    "pattern": "/frames/services/mobile/frame_%04d.webp",
+    "pattern": "/frames/services/optimized/mobile/frame_%04d.webp",
     "frameCount": 190,
     "width": 960,
     "height": 540

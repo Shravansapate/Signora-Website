@@ -80,8 +80,10 @@ class Greeting extends ScrollSequence {
   }
 
   frameURL(index) {
-    return index === 0 ? this.config.pattern.replace('frame_%04d','poster') :
-      super.frameURL(this.manifest.starts[index]-1);
+    if (index === 0) return this.mode === 'mobile'
+      ? '/frames/meet-sora/mobile/poster.webp'
+      : '/frames/meet-sora/poster.webp';
+    return super.frameURL(this.manifest.starts[index]-1);
   }
 
   schedule() {

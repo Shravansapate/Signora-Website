@@ -25,6 +25,7 @@ test('desktop: complete forward/reverse mapping, rapid changes, cache bounds and
  for(const p of [.1,.3,.5,.7,.9,1,.65,.2,0]) await seek(page,p,600);
  await page.evaluate(async()=>{const t=document.querySelector('[data-sora-sequence]').scrollSequence.tween.scrollTrigger;for(const p of [.9,.1,.8,.2,.95,.02,.5]){scrollTo({top:t.start+(t.end-t.start)*p,behavior:'instant'});await new Promise(r=>setTimeout(r,18));}});
  await seek(page,.5,600);
+ expect(await page.evaluate(()=>document.querySelector('[data-sora-sequence]').scrollSequence.frameURL(599))).toContain('/frame_0600.webp');
  await page.screenshot({path:testInfo.outputPath('desktop-understands.png')});
  await page.waitForTimeout(600);
  const before=await stats(page);
@@ -60,6 +61,23 @@ test('render performance under 4x CPU slowdown',async({page},testInfo)=>{
  expect(cadence.stats.peakBytes).toBeLessThanOrEqual(cadence.stats.budgetBytes);
  await testInfo.attach('throttled-render-metrics',{body:JSON.stringify(cadence,null,2),contentType:'application/json'});
 });
+test('coalesces scroll-driven work to one render frame',async({page})=>{
+ await ready(page);
+ const result=await page.evaluate(async()=>{
+   const s=document.querySelector('[data-sora-sequence]').scrollSequence;
+   const original=s.updateCopy;
+   let copies=0;
+   s.updateCopy=function(){copies++;return original.call(this)};
+   for(let i=1;i<=100;i++) s.update(i/100);
+   const before=copies;
+   await new Promise(requestAnimationFrame);
+   s.updateCopy=original;
+   return {before,copies,target:s.target};
+ });
+ expect(result.before).toBe(0);
+ expect(result.copies).toBe(1);
+ expect(result.target).toBe(599);
+});
 test('responsive composition and mobile sequence',async({page},testInfo)=>{
  for(const width of [360,390,768,1024,1440,1920]){
    await page.setViewportSize({width,height:width<768?844:1000});
@@ -67,7 +85,7 @@ test('responsive composition and mobile sequence',async({page},testInfo)=>{
    const mode=width<768?'mobile':'desktop';
    expect((await stats(page)).mode).toBe(mode);
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-   await seek(page,.5,mode==='mobile'?300:600);
+   await seek(page,.5,width<768?300:600);
    const mediaRect=await page.locator('.sequence-media').boundingBox();
    expect(mediaRect.width).toBe(width);
    expect(mediaRect.height).toBe(width<768?844:1000);
@@ -76,8 +94,8 @@ test('responsive composition and mobile sequence',async({page},testInfo)=>{
    const distance=await page.evaluate(()=>{const t=document.querySelector('[data-sora-sequence]').scrollSequence.tween.scrollTrigger;return t.end-t.start;});
    expect(distance).toBeCloseTo(width<768?2954:5000, 1);
    await page.screenshot({path:testInfo.outputPath(`viewport-${width}.png`)});
-   await seek(page,1,mode==='mobile'?300:600);
-   await seek(page,0,mode==='mobile'?300:600);
+   await seek(page,1,width<768?300:600);
+   await seek(page,0,width<768?300:600);
    expect((await stats(page)).decodedBytes).toBeLessThanOrEqual((await stats(page)).budgetBytes);
  }
 });

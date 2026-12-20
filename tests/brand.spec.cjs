@@ -37,16 +37,29 @@ test('solution panels show distinct crops of the panorama',async({page})=>{
  expect(crops[3].position).toBe('100% 50%');
 });
 
+test('footer exposes the Signora AI Instagram profile with an accessible icon link',async({page})=>{
+ await page.goto('/');
+ const instagram=page.getByRole('link',{name:'Follow Signora AI on Instagram (opens in a new tab)'});
+ await expect(instagram).toHaveAttribute('href','https://www.instagram.com/signora_ai/');
+ await expect(instagram).toHaveAttribute('target','_blank');
+ await expect(instagram).toHaveAttribute('rel','noopener noreferrer');
+ await expect(instagram.locator('svg')).toHaveAttribute('aria-hidden','true');
+});
+
 
 for(const [width,height,path] of [[1440,960,'/'],[820,980,'/services'],[390,844,'/services']]){
  test('Services scrub, hand clearance, cache and cleanup at '+width,async({page},testInfo)=>{
   await page.setViewportSize({width,height});
   await page.goto(path);
+  await page.waitForSelector('html:not(.preloader-active):not(.preloader-revealing)',{timeout:16000});
   await page.evaluate(()=>document.fonts.ready);
   const section=page.locator('#services');
   await page.waitForFunction(()=>!!document.querySelector('#services').servicesSequence?.tween);
   if(path==='/') await page.waitForFunction(()=>!!document.querySelector('.sequence-hero').scrollSequence?.tween);
   const state=()=>section.evaluate(el=>{const s=el.servicesSequence;return {...s.getStats(),source:s.source}});
+  const frameURLs=await section.evaluate(el=>[el.servicesSequence.frameURL(0),el.servicesSequence.frameURL(1)]);
+  expect(new URL(frameURLs[0],'http://localhost').pathname).toBe(width<768?'/frames/services/mobile/poster.webp':'/frames/services/poster.webp');
+  expect(new URL(frameURLs[1],'http://localhost').pathname).toContain(`/frames/services/optimized/${width<768?'mobile':'desktop'}/frame_`);
   const seek=async(p,frame)=>{
    await section.evaluate((el,p)=>{
     const t=el.servicesSequence.tween.scrollTrigger;

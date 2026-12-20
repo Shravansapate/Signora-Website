@@ -195,13 +195,13 @@
     479
   ],
   "desktop": {
-    "pattern": "/frames/meet-sora/frame_%04d.webp",
+    "pattern": "/frames/meet-sora/optimized/desktop/frame_%04d.webp",
     "frameCount": 192,
-    "width": 1920,
-    "height": 1080
+    "width": 1440,
+    "height": 810
   },
   "mobile": {
-    "pattern": "/frames/meet-sora/mobile/frame_%04d.webp",
+    "pattern": "/frames/meet-sora/optimized/mobile/frame_%04d.webp",
     "frameCount": 192,
     "width": 960,
     "height": 540

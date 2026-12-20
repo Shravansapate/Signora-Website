@@ -10,6 +10,8 @@ export class ScrollSequence {
     this.cache = new Map();
     this.pending = new Map();
     this.failed = new Set();
+    this.requestsPending = false;
+    this.copyPending = false;
     this.bytes = 0;
     this.progress = 0;
     this.target = 0;
@@ -116,6 +118,7 @@ export class ScrollSequence {
     else this.root.style.removeProperty('--hero-travel');
     this.root.classList.toggle('sequence-static', this.reduced.matches);
     this.chapters = [...this.root.querySelectorAll('.sequence-chapter')];
+    this.trackFill = this.root.querySelector('.sequence-track span');
     this.resize();
     if (this.reduced.matches) {
       this.progress = 0;
@@ -143,12 +146,13 @@ export class ScrollSequence {
     this.direction = next === this.target ? this.direction : Math.sign(next - this.target);
     this.progress = progress;
     this.target = next;
-    this.updateCopy();
+    this.copyPending = true;
     this.schedule();
     this.requestDraw();
   }
 
   updateCopy() {
+    if (!this.chapters || !this.trackFill) return;
     const position = Math.min(4.999, this.progress * 5);
     const active = Math.floor(position);
     this.chapters.forEach((chapter, i) => {
@@ -162,14 +166,21 @@ export class ScrollSequence {
       chapter.style.transform = `translate3d(0,${i === active ? (local < .5 ? (1 - finalOpacity) * 18 : -(1 - finalOpacity) * 12) : 0}px,0)`;
       // A persistent h1 describes the hero; visual chapter changes stay silent.
     });
-    this.root.querySelector('.sequence-track span').style.transform = `scaleX(${0.2 + this.progress * 0.8})`;
+    this.trackFill.style.transform = `scaleX(${0.2 + this.progress * 0.8})`;
   }
 
   frameURL(index) {
-    return new URL(this.config.pattern.replace('%04d', String(index + (this.config.startIndex ?? 1)).padStart(4, '0')), new URL(this.root.dataset.manifest, location.href)).href;
+    const frame = index * (this.config.frameStep ?? 1) + (this.config.startIndex ?? 1);
+    return new URL(this.config.pattern.replace('%04d', String(frame).padStart(4, '0')), new URL(this.root.dataset.manifest, location.href)).href;
   }
 
   schedule() {
+    if (!this.config || this.destroyed || this.reduced.matches || !this.visible || document.hidden) return;
+    this.requestsPending = true;
+    this.requestDraw();
+  }
+
+  scheduleRequests() {
     if (!this.config || this.destroyed || this.reduced.matches || !this.visible || document.hidden) return;
     const radius = this.mode === 'mobile' ? 5 : 7;
     const wanted = [this.target];
@@ -253,7 +264,18 @@ export class ScrollSequence {
 
   requestDraw() {
     if (this.raf || this.destroyed || this.reduced.matches || !this.visible) return;
-    this.raf = requestAnimationFrame(() => { this.raf = 0; this.draw(); });
+    this.raf = requestAnimationFrame(() => {
+      this.raf = 0;
+      if (this.requestsPending) {
+        this.requestsPending = false;
+        this.scheduleRequests();
+      }
+      if (this.copyPending) {
+        this.copyPending = false;
+        this.updateCopy();
+      }
+      this.draw();
+    });
   }
 
   draw() {
@@ -293,6 +315,8 @@ export class ScrollSequence {
     for (const { image } of this.cache.values()) image.close?.();
     this.cache.clear(); this.failed.clear(); this.bytes = 0; this.drawn = -1;
     cancelAnimationFrame(this.raf); this.raf = 0;
+    this.requestsPending = false;
+    this.copyPending = false;
     this.root.classList.remove('sequence-ready');
   }
 

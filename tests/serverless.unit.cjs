@@ -77,11 +77,25 @@ test('Vercel keeps HTML in the function and publishes browser assets as static f
   for (const route of ['/brand.css','/vendor/gsap.min.js','/vendor/ScrollTrigger.min.js','/fonts/manrope.woff2',
     '/vendor/three/addons/utils/SkeletonUtils.js','/models/sora-master.glb','/animations/sora/desktop/frame_0600.webp',
     '/animations/sora/mobile/frame_0300.webp']) assert.ok(files.has(route),route);
+  assert.equal([...files.keys()].filter(route=>/^\/animations\/sora\/desktop\/frame_\d{4}\.webp$/.test(route)).length,600);
+  assert.equal(files.has('/animations/sora/desktop/frame_0601.webp'),false);
+  for(const [route,original,optimized] of [
+    ['/animations/sora/desktop/frame_0300.webp','signora_sora_desktop/desktop/frame_0300.webp','signora_sora_desktop_optimized/desktop/frame_0300.webp'],
+    ['/animations/sora/mobile/frame_0150.webp','signora_sora_mobile/mobile/frame_0150.webp','signora_sora_mobile_optimized/mobile/frame_0150.webp']
+  ]) assert.ok(fs.statSync(path.join(__dirname,'..',optimized)).size<fs.statSync(path.join(__dirname,'..',original)).size,route);
   for (const reel of ['meet-sora','services']) {
     for (const size of ['','mobile/']) {
       const prefix='/frames/'+reel+'/'+size;
-      assert.equal(files.get(prefix+'poster.webp'),files.get(prefix+'frame_0001.webp'));
+      assert.equal(files.get(prefix+'poster.webp'),`public/frames/${reel}/${size}frame_0001.webp`);
     }
+    for (const [mode,frame] of [['desktop','frame_0001.webp'],['mobile','frame_0001.webp']]) {
+      const route=`/frames/${reel}/optimized/${mode}/${frame}`;
+      const original=path.join(__dirname,'..','public','frames',reel,mode==='mobile'?'mobile':'',frame);
+      assert.ok(files.has(route),route);
+      assert.ok(fs.statSync(files.get(route)).size<fs.statSync(original).size,route);
+    }
+    assert.equal([...files.keys()].filter(route=>route.startsWith(`/frames/${reel}/optimized/desktop/frame_`)).length,480);
+    assert.equal([...files.keys()].filter(route=>route.startsWith(`/frames/${reel}/optimized/mobile/frame_`)).length,reel==='services'?190:192);
   }
   for(const [url,file] of files) assert.ok(fs.existsSync(file),url);
 });

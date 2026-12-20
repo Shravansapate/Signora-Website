@@ -72,7 +72,9 @@ class ServicesSequence extends ScrollSequence {
 
   frameURL(index) {
     const number = this.manifest.starts[index];
-    if (number === 1) return this.config.pattern.replace('frame_%04d','poster');
+    if (number === 1) return this.mode === 'mobile'
+      ? '/frames/services/mobile/poster.webp'
+      : '/frames/services/poster.webp';
     return super.frameURL(number - 1);
   }
 

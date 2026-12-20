@@ -6,10 +6,14 @@ for(const [width,height,path] of [[1440,900,'/'],[1366,768,'/sora'],[390,844,'/s
   page.on('pageerror',error=>errors.push(error.message));
   page.on('request',req=>{if(req.url().endsWith('.glb'))models.push(req.url())});
   await page.setViewportSize({width,height});await page.goto(path);
+  await page.waitForSelector('html:not(.preloader-active):not(.preloader-revealing)',{timeout:16000});
   await page.evaluate(()=>document.fonts.ready);
   await page.waitForFunction(()=>!!document.querySelector('#sora').greeting?.tween);
   if(path==='/')await page.waitForFunction(()=>!!document.querySelector('#services').servicesSequence?.tween && !!document.querySelector('.sequence-hero').scrollSequence?.tween);
   const section=page.locator('#sora');
+  const frameURLs=await section.evaluate(el=>[el.greeting.frameURL(0),el.greeting.frameURL(1)]);
+  expect(new URL(frameURLs[0],'http://localhost').pathname).toBe(width<768?'/frames/meet-sora/mobile/poster.webp':'/frames/meet-sora/poster.webp');
+  expect(new URL(frameURLs[1],'http://localhost').pathname).toContain(`/frames/meet-sora/optimized/${width<768?'mobile':'desktop'}/frame_`);
   const state=()=>section.evaluate(el=>({source:el.greeting.source,...el.greeting.getStats()}));
   async function seek(fraction,source){
    await section.evaluate((el,f)=>{
