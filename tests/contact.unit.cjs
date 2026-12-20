@@ -94,3 +94,35 @@ test('provider outage preserves retry identity and does not store form text',asy
  const bytes=fs.readFileSync(path.join(dir,'contact.sqlite'));
  for(const field of [data.name,data.email,data.challenge])assert.equal(bytes.includes(field),false);
 });
+
+test('Vercel uses no disk queue, rejects forged receipts and retries with the same provider key',async t=>{
+ const env={VERCEL:'1',RESEND_API_KEY:'re_offline_test_only',CONTACT_FROM_EMAIL:'contact@example.org',
+   CONTACT_DATA_DIR:__filename,RESEND_WEBHOOK_SECRET:'whsec_dGVzdA=='};
+ const localFetch=global.fetch,attempts=[];
+ t.mock.method(global,'fetch',async(url,options)=>{
+   attempts.push({url,key:options.headers['Idempotency-Key'],body:options.body});
+   throw new Error('Offline');
+ });
+ let handler=createContact(env);
+ const server=http.createServer((req,res)=>handler(req,res,req.url==='/status',req.url==='/webhook'));
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>server.close());
+ const origin='http://127.0.0.1:'+server.address().port;
+ const time=String(Date.now());
+ const post=(path,body)=>localFetch(origin+path,{method:'POST',
+   headers:{origin,'content-type':'application/json','x-inquiry-time':time},
+   body:JSON.stringify(body)});
+ assert.equal((await post('/status',{reference:'0'.repeat(36)+'.'+time+'.'+'0'.repeat(64)})).status,400);
+ assert.equal((await post('/webhook',{type:'email.delivered'})).status,401);
+ assert.equal(attempts.length,0);
+ assert.equal((await post('/',data)).status,502);
+ handler=createContact(env);
+ assert.equal((await post('/',data)).status,502);
+ assert.equal(attempts.length,2);
+ assert.deepEqual(attempts[0],attempts[1]);
+ assert.match(attempts[0].key,/^inquiry\/SIG-/);
+ const mail=JSON.parse(attempts[0].body);
+ assert.equal(mail.reply_to,data.email);
+ assert.deepEqual(mail.to,['workwithsignora@gmail.com']);
+ assert.equal(mail.tags[0].value,attempts[0].key.split('/')[1]);
+});

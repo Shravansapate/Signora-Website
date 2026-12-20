@@ -158,6 +158,7 @@ test('mobile navigation and enquiry preserve real outcomes',async({page})=>{
  await expect(page.locator('#enquiry button[type=submit]')).toBeDisabled();
  await page.locator('#enquiry').evaluate(form=>form.requestSubmit());
  await expect(page.getByRole('alert')).toContainText('confirm delivery');
+ await expect(page.getByRole('alert').getByRole('link')).toHaveAttribute('href','mailto:workwithsignora@gmail.com?subject=Signora%20AI%20business%20inquiry');
  await expect(page.getByLabel('Work email')).toHaveValue('test@example.com');
  await expect(page.getByRole('button',{name:'Retry inquiry'})).toBeEnabled();
  expect(requests).toBe(1);

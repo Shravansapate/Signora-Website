@@ -29,4 +29,4 @@ Use the repository root and Node.js 24 or newer. Vercel runs npm ci, lint and th
 
 Set `SITE_URL` to the canonical production origin (for example, `https://www.example.com`) so canonical links and the sitemap use the public domain. Vercel's `VERCEL_URL` is used as a fallback for preview deployments.
 
-The current contact queue uses SQLite and an in-process polling worker, which require persistent storage and a continuously running process. Vercel Functions have ephemeral filesystems and can be suspended between requests, so contact submissions remain unavailable (HTTP 503) there until the queue is migrated to durable managed storage and a persistent worker. Do not configure email credentials with the expectation that this existing SQLite queue will work on Vercel.
+On Vercel the contact handler uses signed Resend delivery receipts and a delivery webhook. Configure the production secrets and webhook in [Contact email](./CONTACT_EMAIL.md). Standalone Node continues to use SQLite.

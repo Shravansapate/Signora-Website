@@ -2,12 +2,22 @@
 
 Both the homepage and /contact render the same form. The previous POST /contact handler always returned 503 without reading the body. The new form posts to /api/contact. The legacy POST route uses the same validation and delivery handler. No browser script receives a provider credential.
 
+## Vercel production
+
+Use the sender setup below. Set RESEND_API_KEY, CONTACT_FROM_EMAIL and CONTACT_RECIPIENT_EMAIL in the Vercel production environment. Use workwithsignora@gmail.com as the recipient. Set CONTACT_PUBLIC_ORIGIN and SITE_URL to https://www.workwithsignora.me without a trailing slash. Use a verified sending domain. The server must be able to both send and retrieve email.
+
+In [Resend Webhooks](https://resend.com/webhooks), subscribe to email.delivered at https://www.workwithsignora.me/api/contact/webhook. Copy its signing secret into RESEND_WEBHOOK_SECRET on Vercel. Redeploy after changing environment variables. Keep secrets out of the repository and browser.
+
+VERCEL=1 or VERCEL_URL selects the serverless path. Resend retains the mail. The browser keeps a signed, opaque receipt in memory for status checks. Only a confirmed delivery with the expected recipient and authenticated Reply-To tag unlocks success. The webhook and browser use the same acknowledgment idempotency key. Configure the webhook to ensure acknowledgment still runs after a visitor closes the tab. Without it, only active status checks trigger acknowledgment. Keep the key stable for pending deliveries. In-process rate limits apply per instance. Add Vercel Firewall limits on POST /api/contact and POST /contact for cross-instance coverage. Exempt signed provider events.
+
+On Vercel verify delivery, routing and acknowledgment with Resend Logs and both real inboxes. The contact:verify CLI and SQLite retention notes below apply only to standalone Node. If credentials are unavailable, the form preserves its fields and offers a direct email link. Opening this link does not send the form or prefill personal data.
+
 ## Configure the sender
 
 1. Add a sending domain or subdomain you control in [Resend Domains](https://resend.com/domains). Publish the DNS records shown by Resend, including SPF and DKIM, and wait for the verified status. Use a real address on that domain for the From field. The Gmail address is the destination, not the sending domain.
 2. In a dedicated Resend workspace, create a server-only [API key](https://resend.com/api-keys) that can both send and retrieve sent email. Choose Full access for this implementation. Sending-only access cannot perform delivery checks. Keep it in the hosting secret manager or an untracked local .env. Do not paste it into chat, browser code, CI output or a repository.
 3. For local development, copy .env.example to .env beside server.js and set the values below. Existing process variables take precedence. Use Node 24 or newer with node:sqlite enabled. Run npm ci, npm run build, npm run lint, then npm start. Windows PowerShell can use npm.cmd. Restart after configuration changes.
-4. In production run npm start as one long-lived Node service with outbound HTTPS access to api.resend.com, a private writable persistent volume and HTTPS at the public edge. Use the provider's port assignment. Static hosting, ephemeral functions and multiple replicas require a shared durable queue, shared rate limiter and coordinated workers before use.
+4. For standalone hosting only, run npm start as one long-lived Node service with outbound HTTPS access to api.resend.com, a private writable persistent volume and HTTPS at the public edge. Use the provider's port assignment. Static hosting, ephemeral functions and multiple replicas require a shared durable queue, shared rate limiter and coordinated workers before use.
 
 | Variable | Setting |
 | --- | --- |
@@ -21,7 +31,7 @@ Both the homepage and /contact render the same form. The previous POST /contact 
 
 Require a canonical hostname at the proxy. Disable logging of request and response bodies, Authorization headers and email data in proxy and monitoring tools. Allow only the service account to read secrets and the database. Apply an edge rate limit or bot challenge for distributed abuse. Review the pre-launch privacy page and email retention policy before publishing.
 
-## What happens on submit
+## Standalone Node submission and storage
 
 - POST /api/contact accepts same-origin JSON or form data up to 24 KiB. Full name, work email, service, project description and consent are required. Company, phone, industry and budget are optional. The server restricts fields, rejects control characters and the honeypot, and escapes HTML. Only the configured team mailbox receives the submitted message. The customer receives fixed acknowledgment text.
 - Initial limits are 12 submissions per ten minutes per IP, 30 per minute per process, three distinct inquiries per customer per hour and 180 status checks per IP per minute. In-memory counters reset on restart.

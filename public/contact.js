@@ -8,7 +8,7 @@
   const submit=form.querySelector('[type=submit]');
   const controls=[...form.querySelectorAll('input,select,textarea')];
   const prompt=submit.innerHTML;
-  let sending=false;
+  let sending=false,attempt;
   const labels={
     name:'Enter your full name.',email:'Enter a valid work email address.',
     solution:'Choose a service or inquiry type.',challenge:'Tell us a little about your project.',
@@ -60,7 +60,7 @@
   async function post(url,data){
     const response=await fetch(url,{
       method:'POST',credentials:'same-origin',redirect:'error',
-      headers:{'Content-Type':'application/json',Accept:'application/json'},
+      headers:{'Content-Type':'application/json',Accept:'application/json','X-Inquiry-Time':String(attempt.time)},
       body:JSON.stringify(data),signal:AbortSignal.timeout(15000)
     });
     const body=await response.json();
@@ -77,6 +77,9 @@
     const data=Object.fromEntries(new FormData(form));
     const issues=check(data);
     if(Object.keys(issues).length)return invalid(issues);
+    const payload=JSON.stringify(data);
+    if(attempt?.payload!==payload || Date.now()-attempt.time>22*3600000)
+      attempt={payload,time:Date.now()};
     sending=true;
     form.setAttribute('aria-busy','true');
     submit.disabled=true;
@@ -84,7 +87,10 @@
     controls.forEach(control=>control.disabled=true);
     let response;
     try{
-      response=await post(form.action,data);
+      response=attempt.receipt
+        ? await post('/api/contact/status',{reference:attempt.receipt})
+        : await post(form.action,data);
+      if(response.code===202)attempt.receipt=response.body.reference;
       const deadline=Date.now()+45000;
       if(response.code===202){
         submit.textContent='Checking delivery…';
@@ -105,6 +111,7 @@
     }
     const {code,body}=response;
     if(code===200 && body?.delivered===true && body.reference && body.message){
+      attempt=null;
       form.reset();
       form.classList.add('inquiry-complete');
       announce(body.message+' Reference: '+body.reference);
@@ -114,8 +121,15 @@
       invalid(body.fields);
     }else{
       const message=code===202?body.message:body?.error;
+      if(body?.terminal||code===400||code===404)attempt=null;
       announce(message||'We couldn’t send your inquiry. Please try again.',true);
-      submit.textContent=code===202?'Check delivery':'Retry inquiry';
+      if(code===503 || code===502 || code===0){
+        const link=document.createElement('a');
+        link.href='mailto:workwithsignora@gmail.com?subject=Signora%20AI%20business%20inquiry';
+        link.textContent='Email workwithsignora@gmail.com';
+        status.append(document.createElement('br'),link);
+      }
+      submit.textContent=attempt?.receipt?'Check delivery':'Retry inquiry';
       status.focus({preventScroll:true});
       status.scrollIntoView({block:'nearest',behavior:'instant'});
     }

@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {mailbox,validate,businessMessage,customerMessage}=require('./contact-mail.cjs');
 const HOUR=3600000;
-const unavailable='Inquiry delivery is currently unavailable. Please try again later.';
+const unavailable='This form is temporarily unavailable. Your inquiry has not been sent.';
 const pending='We’re still checking delivery. Retry with the same details to check again.';
 const success='Thank you for reaching out! Your inquiry has been received. We look forward to building something meaningful together.';
 const retry='We couldn’t confirm delivery. Your details are still here. Please retry.';
@@ -155,10 +155,11 @@ function createContact(env=process.env){
   const config=configFrom(env);
   const buckets=new Map();
   const directory=env.CONTACT_DATA_DIR||path.join(__dirname,'.contact-data');
+  const serverless=env.VERCEL==='1'||!!env.VERCEL_URL;
   let queue;
   if(config){
-    try{queue=openQueue(config,directory)}
-    catch{console.warn('Contact delivery disabled. Check private storage permissions.')}
+    try{queue=serverless ? require('./contact-vercel.cjs')({config,env,resend,delivered,failed,success,pending,retry,limited,allow}) : openQueue(config,directory)}
+    catch{console.warn(serverless?'Contact delivery disabled. Check serverless integration setup.':'Contact delivery disabled. Check private storage permissions.')}
   }
   const clean=setInterval(()=>{for(const [k,b] of buckets)if(b.until<=Date.now())buckets.delete(k)},60000);
   clean.unref();
@@ -171,7 +172,7 @@ function createContact(env=process.env){
     }
     return ++bucket.count<=max;
   }
-  return async function contact(req,res,statusOnly=false){
+  return async function contact(req,res,statusOnly=false,webhook=false){
     const send=(code,payload)=>{
       res.writeHead(code,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',
         'X-Content-Type-Options':'nosniff',...(code===405?{Allow:'POST'}:{})});
@@ -179,12 +180,16 @@ function createContact(env=process.env){
     };
     try{
       if(req.method!=='POST')return send(405,{error:'Use POST.'});
+      if(webhook){
+        if(!queue?.webhook)return send(503,{});
+        return send(...await queue.webhook(req));
+      }
       const origin=req.headers.origin;
       const local=/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host);
       const expected=env.CONTACT_PUBLIC_ORIGIN || (local?'http://':'https://')+req.headers.host;
       if(!origin || origin!==expected || (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin'))
         return send(403,{error:'Submit this form from the Signora AI website.'});
-      const real=env.CONTACT_TRUST_PROXY==='1' && req.headers['x-real-ip'];
+      const real=(serverless || env.CONTACT_TRUST_PROXY==='1') && req.headers['x-real-ip'];
       const ip=real && isIP(real)?real:req.socket.remoteAddress;
       if(!allow((statusOnly?'status:':'post:')+ip,statusOnly?180:12,statusOnly?60000:600000))
         return send(429,{error:limited});
@@ -210,10 +215,10 @@ function createContact(env=process.env){
       }catch{return send(400,{error:'Invalid submission.'})}
       const input=statusOnly?null:validate(body);
       if(input?.error)return send(422,input);
-      if(statusOnly && !/^SIG-[a-f0-9-]{36}$/.test(body?.reference||''))return send(400,{error:'Invalid reference.'});
+      if(statusOnly && !serverless && !/^SIG-[a-f0-9-]{36}$/.test(body?.reference||''))return send(400,{error:'Invalid reference.'});
       if(!queue)return send(503,{error:unavailable});
       if(!statusOnly && !allow('site',30,60000))return send(429,{error:limited});
-      const output=statusOnly?queue.status(body.reference):await queue.submit(input.data);
+      const output=statusOnly?await queue.status(body?.reference):await queue.submit(input.data,req.headers['x-inquiry-time']);
       return send(...output);
     }catch{
       console.warn('Contact request failed. Check private storage, connectivity and Resend activity.');

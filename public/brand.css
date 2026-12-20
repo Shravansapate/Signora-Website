@@ -553,3 +553,4 @@ body:has(.brand-destination>.garden-contact) .header[data-theme="light"]{--nav-p
 @media(prefers-reduced-motion:reduce){.inquiry-end button:disabled:before{animation:none}}
 .inquiry-complete>:not(.conversation-heading,.inquiry-result){display:none}
 .inquiry-complete .inquiry-result{font-size:17px;padding:20px}
+.inquiry-result a{display:inline-block;color:#304500;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;padding-block:6px;max-width:100%}

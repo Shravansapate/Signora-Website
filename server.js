@@ -182,6 +182,7 @@ const handleRequest=(req,res)=>{
  }
  catch {res.writeHead(400);return res.end()}
  if(serveSequenceAsset(url,req,res))return;
+ if(url==='/api/contact/webhook')return contactAPI(req,res,false,true);
  if(url==='/api/contact'||url==='/api/contact/status'||(req.method==='POST'&&url==='/contact')){
    return contactAPI(req,res,url==='/api/contact/status');
  }
