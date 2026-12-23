@@ -30,7 +30,7 @@ module.exports = function createSite({ products, industries, demo, sequenceHero,
   </div>
   <div class="service-reel"><div class="service-portrait">
    <picture><source media="(max-width:767px)" srcset="/frames/services/mobile/poster.webp">
-    <img src="/frames/services/poster.webp" alt="SORA in a sunlit architectural frame" width="1920" height="1080" fetchpriority="${standalone?'high':'low'}" decoding="async">
+    <img src="/frames/services/poster.webp" alt="SORA in a sunlit architectural frame" width="1920" height="1080" ${standalone?'fetchpriority="high"':'loading="lazy" fetchpriority="low"'} decoding="async">
    </picture><canvas aria-hidden="true"></canvas>
   </div></div>
   </div></div>
@@ -39,7 +39,6 @@ module.exports = function createSite({ products, industries, demo, sequenceHero,
    <b aria-hidden="true">↗</b></a>`).join('')}</div>
   <a class="service-link" href="${standalone?'':'/services'}#capabilities">Explore the ecosystem <span aria-hidden="true">↗</span></a>
  </section></services-track>
- ${standalone?'<script defer src="/vendor/gsap.min.js"></script><script defer src="/vendor/ScrollTrigger.min.js"></script>':''}
  <script type="module" src="/services-sequence.js"></script>`;
  const applications = [
   ['Public announcements','Accessible information','/solutions/translation','ISL communication / In development'],
@@ -90,7 +89,6 @@ module.exports = function createSite({ products, industries, demo, sequenceHero,
   </div>
  </section>
  </meet-sora>
- ${standalone?'<script defer src="/vendor/gsap.min.js"></script><script defer src="/vendor/ScrollTrigger.min.js"></script>':''}
  <script type="module" src="/meet-sora.js"></script>`;
  const values = [
   ['heart','Human First','Technology built around the people who use it.','/solutions/translation'],

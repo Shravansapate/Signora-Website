@@ -65,6 +65,6 @@ section:not(.hero):not(.page-hero){padding:80px 6%}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}
 *,*::before,*::after{transition:none!important;animation:none!important}
-}.brand-tagline{display:none}
+}
 
 

@@ -4,13 +4,13 @@
 
 Requires Node.js 24 or newer and npm. Run `npm.cmd ci` then `npm.cmd start` on Windows, or `npm ci` then `npm start` elsewhere. Open http://localhost:3000. Set `PORT` to use another port. The app uses the existing Node HTTP server and server-rendered HTML; GSAP is served locally from the installed dependency.
 
-`npm run build` and `npm run lint` run JavaScript syntax checks (there is no compilation step). `npm test` runs the Playwright suite using installed Microsoft Edge. Change `channel` in playwright.config.cjs to `chrome` if needed. The suite starts a server on port 39872. To test an already-running server, set `SORA_TEST_URL` to its URL.
+`npm run lint` checks JavaScript syntax. `npm run build` also validates and stages the published assets in `dist/`. `npm test` runs the Playwright suite using installed Microsoft Edge. Change `channel` in playwright.config.cjs to `chrome` if needed. The suite starts a server on port 39872. To test an already-running server, set `SORA_TEST_URL` to its URL. See [Performance audit](PERFORMANCE_AUDIT.md) for profiling results and limitations.
 
 ## SORA scroll hero
 
 The homepage uses the supplied desktop and mobile image sequences with a single responsive canvas, pinned GSAP ScrollTrigger, five synchronized text chapters and progressive frame decoding. The poster renders in the initial HTML. Reduced-motion and JavaScript-free visitors retain a static opening and working navigation. See [SCROLL_SEQUENCE.md](SCROLL_SEQUENCE.md) for configuration, memory limits and deployment details.
 
-Keep the `signora_sora_desktop/desktop` and `signora_sora_mobile/mobile` folders alongside server.js. The server exposes only matching WebP frame paths, not the rest of the workspace. Public poster and manifest live in `public/animations/sora/`.
+Keep the delivery folders `signora_sora_desktop_optimized/desktop` and `signora_sora_mobile_optimized/mobile` alongside server.js. Keep the source sequences for regeneration and asset checks. The public poster and manifest live in `public/animations/sora/`.
 
 ## Remaining site work outside the hero
 

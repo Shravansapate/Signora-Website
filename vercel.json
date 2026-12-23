@@ -2,6 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run lint && node build-assets.cjs --public",
   "installCommand": "npm ci",
+  "headers": [
+    {
+      "source": "/(.*)\\.(webp|woff2|glb|ico)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
+    }
+  ],
   "functions": {
     "api/index.js": {
       "includeFiles": "{robots.txt,public/sora-hero.html,*.cjs,server.js,node_modules/{svix,standardwebhooks}/**/*}"

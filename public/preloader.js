@@ -8,6 +8,7 @@
   const initialScrollY = Number.isFinite(window.__signoraSavedScrollY) ? window.__signoraSavedScrollY : scrollY;
   let phase = isActive ? 'loading' : 'bypassed';
   let displayed = 0;
+  let lastPercent = -1;
   let target = 0;
   let raf = 0;
   let lastFrame = 0;
@@ -48,7 +49,13 @@
   }
 
   const startTime = performance.now();
+  // The opening hero always fills the viewport. Avoid synchronously laying
+  // out the entire document just to rediscover it before fonts are ready.
+  // Anchors, scroll restoration and other routes still use actual geometry.
+  const openingHero = !initialScrollY && !location.hash && document.querySelector('[data-sora-sequence]');
   const isVisible = element => {
+    if (openingHero) return openingHero.contains(element);
+    if (!element) return false;
     const rect = element.getBoundingClientRect();
     return rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < innerHeight;
   };
@@ -61,12 +68,16 @@
   for (const candidate of roots) {
     const root = document.querySelector(candidate.selector);
     if (!root || !isVisible(root)) continue;
+    // On short landscape screens only the section heading may be visible.
+    if (!reducedMotion.matches && !isVisible(root.querySelector('canvas'))) continue;
     sequenceRequirements.push({root, module: candidate.module, type: candidate.type, frame: false, buffer: false, failed: false});
     moduleRequirements.add(candidate.module);
   }
 
   const visibleContactForm = [...document.querySelectorAll('.conversation, #enquiry')].some(isVisible);
   if (visibleContactForm) moduleRequirements.add('contact');
+  // Finish geometry reads together before changing inertness and progress text.
+  const visibleImages = [...document.querySelectorAll('main img')].filter(isVisible);
 
   const hasSequence = sequenceRequirements.length > 0;
   const hasSora = sequenceRequirements.some(requirement => requirement.type === 'sora');
@@ -110,10 +121,14 @@
     const elapsed = lastFrame ? Math.min(64, now - lastFrame) : 16;
     lastFrame = now;
     const next = target - (target - displayed) * Math.exp(-elapsed / 115);
-    displayed = target - next < 0.001 ? target : next;
+    // Finish when the final half percent is reached instead of holding at 99%.
+    displayed = target - next < (target === 1 ? .005 : .001) ? target : next;
     const percent = Math.min(99, Math.floor(displayed * 100));
-    states.number.textContent = String(percent).padStart(2, '0');
-    states.progress.setAttribute('aria-valuenow', String(percent));
+    if (percent !== lastPercent) {
+      lastPercent = percent;
+      states.number.textContent = String(percent).padStart(2, '0');
+      states.progress.setAttribute('aria-valuenow', String(percent));
+    }
     states.bar.style.transform = `scaleX(${displayed})`;
 
     if (displayed < target) {
@@ -175,13 +190,6 @@
       requirement.buffer ||= Boolean(detail.bufferReady);
     }
     evaluateSequenceGroups();
-  }
-
-  function settleModule(name, result) {
-    const state = typeof result === 'string' ? {status: result} : result || {status: 'ready'};
-    moduleStates[name] = state;
-    if (name === 'brand') settle('brand', state.status === 'ready', state.reason || 'The site interface did not initialize.');
-    allModulesSettled();
   }
 
   function finishDegraded(reason) {
@@ -250,9 +258,6 @@
     overlay.dataset.phase = 'revealing';
     html.classList.add('preloader-revealing');
     html.classList.remove('preloader-active');
-    requestAnimationFrame(() => {
-      overlay.dataset.phase = 'revealing';
-    });
     const finish = event => {
       if (event && (event.target !== overlay || event.propertyName !== 'transform')) return;
       overlay.removeEventListener('transitionend', finish);
@@ -359,33 +364,8 @@
     return {ok: false, reason: failure.message};
   }
 
-  async function waitForVideo(video) {
-    if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) return {ok: true};
-    return new Promise(resolve => {
-      let timer;
-      const done = ok => {
-        clearTimeout(timer);
-        video.removeEventListener('loadeddata', onReady);
-        video.removeEventListener('canplay', onReady);
-        video.removeEventListener('error', onError);
-        resolve({ok, reason: ok ? '' : `Video unavailable: ${video.currentSrc || video.src}`});
-      };
-      const onReady = () => done(video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA);
-      const onError = () => done(false);
-      video.addEventListener('loadeddata', onReady);
-      video.addEventListener('canplay', onReady);
-      video.addEventListener('error', onError);
-      timer = setTimeout(() => done(false), 8000);
-    });
-  }
-
   async function loadArtwork() {
-    const images = [...document.querySelectorAll('main img')].filter(isVisible);
-    const videos = [...document.querySelectorAll('main video')].filter(isVisible);
-    const results = await Promise.all([
-      ...images.map(decodeImage),
-      ...videos.map(waitForVideo)
-    ]);
+    const results = await Promise.all(visibleImages.map(decodeImage));
     return results.find(result => !result.ok) || {ok: true};
   }
 

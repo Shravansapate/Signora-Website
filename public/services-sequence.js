@@ -1,6 +1,6 @@
 ﻿import { ScrollSequence } from './scroll-sequence.js';
 
-// Reuse the hero's two-request loader, bitmap disposal and rAF renderer.
+// Reuse the hero's loader, bitmap disposal and rAF renderer.
 // Services uses a separate scroll range and the original source frame timings.
 class ServicesSequence extends ScrollSequence {
   constructor(root, libraries) {
@@ -26,12 +26,10 @@ class ServicesSequence extends ScrollSequence {
     if (this.reduced.matches) {
       this.config = null;
       this.progress = 0;
+      this.reportInitialization();
       return;
     }
-    this.mode = this.mobile.matches ? 'mobile' : 'desktop';
-    this.config = this.manifest[this.mode];
-    this.budget = (this.mobile.matches ? 16 : 40) * 1024 * 1024;
-    this.resize();
+    this.configureReel();
     const stacked = this.stacked.matches;
     const focus = this.root.querySelector('.service-focus');
     const withCopy = getComputedStyle(focus).position === 'sticky';
@@ -48,7 +46,7 @@ class ServicesSequence extends ScrollSequence {
       }
     });
     this.update(this.tween.scrollTrigger.progress);
-    this.ScrollTrigger.refresh();
+    this.schedule();
   }
 
   update(progress) {
@@ -59,15 +57,8 @@ class ServicesSequence extends ScrollSequence {
     if (progress > .8) frame = map(.8,1,320,this.manifest.sourceCount,progress);
     else if (progress > .35) frame = map(.35,.8,120,320,progress);
     else if (progress > .15) frame = map(.15,.35,1,120,progress);
-    this.source = Math.round(frame);
-    const index = this.manifest.starts.findLastIndex(start => start <= this.source);
     this.progress = progress;
-    if (index !== this.target) {
-      this.direction = index > this.target ? 1 : -1;
-      this.target = index;
-      this.schedule();
-      this.requestDraw();
-    }
+    this.select(Math.round(frame));
   }
 
   frameURL(index) {
@@ -76,19 +67,6 @@ class ServicesSequence extends ScrollSequence {
       ? '/frames/services/mobile/poster.webp'
       : '/frames/services/poster.webp';
     return super.frameURL(number - 1);
-  }
-
-  resize() {
-    // Keep the entire image, including the hand and shadow, at exactly 16:9.
-    const limit = this.mobile.matches ? 960 : 1440;
-    const width = Math.min(limit, Math.round(this.canvas.clientWidth * Math.min(devicePixelRatio,1.5)));
-    if (!width || this.canvas.width === width) return;
-    this.canvas.width = width;
-    this.canvas.height = Math.round(width * 9 / 16);
-    this.focusX = .5;
-    this.drawn = -1;
-    this.root.classList.remove('sequence-ready');
-    this.requestDraw();
   }
 
   destroy() {

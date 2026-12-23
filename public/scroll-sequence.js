@@ -1,4 +1,13 @@
 /* Reusable, dependency-injected canvas sequence. GSAP owns scroll; rAF owns drawing. */
+let refreshFrame = 0;
+function queueRefresh(ScrollTrigger) {
+  if (refreshFrame) return;
+  refreshFrame = requestAnimationFrame(() => {
+    refreshFrame = 0;
+    ScrollTrigger.refresh();
+  });
+}
+
 export class ScrollSequence {
   constructor(root, { gsap, ScrollTrigger, desktopScrollVh = 500, mobileScrollVh = 350 } = {}) {
     this.root = root;
@@ -9,6 +18,10 @@ export class ScrollSequence {
     this.ctx = this.canvas.getContext('2d', { alpha: false });
     this.cache = new Map();
     this.pending = new Map();
+    this.decoding = new Set();
+    this.loadMs = 0;
+    this.velocity = 0;
+    this.lastChange = 0;
     this.failed = new Set();
     this.requestsPending = false;
     this.copyPending = false;
@@ -32,7 +45,7 @@ export class ScrollSequence {
     };
     this.onVisibility = () => { if (!document.hidden && this.visible) this.schedule(); else { this.stopRequests(); this.trimCache(); } };
     this.onPageHide = event => { if (event.persisted) this.stopRequests(); else this.destroy(); };
-    this.onPageShow = event => { if (event.persisted && !this.destroyed) { this.ScrollTrigger.refresh(); this.schedule(); } };
+    this.onPageShow = event => { if (event.persisted && !this.destroyed) { queueRefresh(this.ScrollTrigger); this.schedule(); } };
   }
 
   async init() {
@@ -63,7 +76,8 @@ export class ScrollSequence {
       this.resizeObserver.observe(this.canvas);
       this.observer = new IntersectionObserver(([entry]) => {
         this.visible = entry.isIntersecting;
-        if (this.visible) { this.schedule(); this.requestDraw(); } else { this.stopRequests(); this.trimCache(); }
+        if (this.visible) this.schedule();
+        else { this.stopRequests(); this.trimCache(); }
       }, { rootMargin: '100px' });
       this.observer.observe(this.root.querySelector('.sequence-stage') ?? this.canvas);
       this.configure();
@@ -101,6 +115,14 @@ export class ScrollSequence {
     else this.root.style.removeProperty('--phone-height');
   }
 
+  configureReel() {
+    this.mode = this.mobile.matches ? 'mobile' : 'desktop';
+    this.config = this.manifest[this.mode];
+    this.budget = (this.mobile.matches ? 16 : 40) * 1024 * 1024;
+    this.resize();
+    queueRefresh(this.ScrollTrigger);
+  }
+
   configure() {
     if (!this.manifest || this.destroyed) return;
     this.measureViewport();
@@ -118,6 +140,7 @@ export class ScrollSequence {
     else this.root.style.removeProperty('--hero-travel');
     this.root.classList.toggle('sequence-static', this.reduced.matches);
     this.chapters = [...this.root.querySelectorAll('.sequence-chapter')];
+    this.accents = this.chapters.map(chapter => chapter.querySelector('em'));
     this.trackFill = this.root.querySelector('.sequence-track span');
     this.resize();
     if (this.reduced.matches) {
@@ -139,16 +162,35 @@ export class ScrollSequence {
       },
     });
     this.update(progress);
+    this.schedule();
   }
 
   update(progress) {
     const next = Math.round(progress * (this.config.frameCount - 1));
-    this.direction = next === this.target ? this.direction : Math.sign(next - this.target);
     this.progress = progress;
-    this.target = next;
     this.copyPending = true;
+    if (next !== this.target) this.setTarget(next);
+    else this.requestDraw();
+  }
+
+  setTarget(index) {
+    if (index === this.target) return;
+    const now = performance.now();
+    const elapsed = now - this.lastChange;
+    const delta = index - this.target;
+    const continuous = this.lastChange && elapsed > 0 && elapsed < 100 &&
+      Math.sign(delta) === this.direction && Math.abs(delta) < this.config.frameCount * .08;
+    this.velocity = continuous ? this.velocity * .65 + delta / elapsed * .35 : 0;
+    this.lastChange = now;
+    this.direction = Math.sign(delta);
+    this.target = index;
     this.schedule();
-    this.requestDraw();
+  }
+
+  // Each secondary timeline holds many exposures for 2–3 source frames.
+  select(source) {
+    this.source = source;
+    this.setTarget(this.manifest.starts.findLastIndex(start => start <= source));
   }
 
   updateCopy() {
@@ -160,7 +202,8 @@ export class ScrollSequence {
       const opacity = i === active ? Math.min(1, local / 0.15, (1 - local) / 0.15) : 0;
       const finalOpacity = this.reduced.matches || (active === 0 && position < .15) || (active === 4 && position > 4.85) ? (i === active ? 1 : 0) : Math.max(0, opacity);
       if (finalOpacity === 0 && chapter.style.visibility === 'hidden') return;
-      chapter.style.setProperty('--lift', (local < .5 ? 1 : -1) * (1 - finalOpacity));
+      if (finalOpacity === 1 && chapter.style.opacity === '1') return;
+      this.accents[i]?.style.setProperty('--lift', (local < .5 ? 1 : -1) * (1 - finalOpacity));
       chapter.style.opacity = finalOpacity;
       chapter.style.visibility = finalOpacity > 0 ? 'visible' : 'hidden';
       chapter.style.transform = `translate3d(0,${i === active ? (local < .5 ? (1 - finalOpacity) * 18 : -(1 - finalOpacity) * 12) : 0}px,0)`;
@@ -181,8 +224,37 @@ export class ScrollSequence {
   }
 
   scheduleRequests() {
-    if (!this.config || this.destroyed || this.reduced.matches || !this.visible || document.hidden) return;
-    const radius = this.mode === 'mobile' ? 5 : 7;
+    if (!this.config || this.destroyed || this.reduced.matches || !this.visible || document.hidden || this.inPlayground) return;
+    const count = this.config.frameCount;
+    const moving = this.velocity !== 0 && performance.now() - this.lastChange < 65;
+    // Avoid repeatedly cancelling a whole round trip during a fast swipe. A
+    // large seek, reversal or stop still discards distant work right away.
+    const jump = count * (moving ? .3 : .15);
+    for (const [index, controller] of this.pending) {
+      if (Math.abs(index - this.target) > jump && (!moving || Math.sign(index - this.target) === this.direction)) controller.abort();
+    }
+
+    if (moving) {
+      // Sample where the scrub will be when the next bitmap arrives. Stagger
+      // requests across ticks instead of downloading pairs of adjacent frames
+      // that are both obsolete by the time the network responds.
+      if (!this.settleTimer) this.waitForStop();
+      const limit = this.loadMs > 65 && !navigator.connection?.saveData ? 4 : 2;
+      if (this.pending.size >= limit) return;
+      // Spread slow-link samples across the round trip. Leave one extra
+      // tick of headroom for uneven scroll events on a busy phone.
+      if (limit > 2 && this.pending.size && performance.now() - this.lastTransfer < this.loadMs / (limit + 1)) return;
+      const travel = this.velocity * Math.min(190, this.loadMs * .85);
+      const lead = Math.round(Math.min(count * .13, Math.max(-count * .13, travel)));
+      const next = Math.min(count - 1, Math.max(0, this.target + lead));
+      if (!this.cache.has(next) && !this.pending.has(next) && !this.failed.has(next)) this.load(next);
+      return;
+    }
+
+    // Once stationary, always resolve the exact source index, then fill a
+    // small local buffer for precise stepping in either direction.
+    if (this.pending.size >= 2) return;
+    const radius = 3;
     const wanted = [this.target];
     for (let step = 1; step <= radius; step++) {
       wanted.push(this.target + step * this.direction, this.target - step * this.direction);
@@ -192,20 +264,29 @@ export class ScrollSequence {
     const frameBytes = decodedWidth * Math.round(decodedWidth * this.config.height / this.config.width) * 4;
     const capacity = Math.max(1, Math.floor(this.budget / frameBytes));
     const valid = wanted.filter(index => index >= 0 && index < this.config.frameCount).slice(0, capacity);
-    // Let nearby in-flight decodes finish during continuous fast scrolling.
-    // Cancelling every frame outside the tiny preload window starves playback on slow CPUs.
-    const jumpThreshold = Math.max(radius * 4, Math.round(this.config.frameCount * 0.15));
-    for (const [index, controller] of this.pending) if (Math.abs(index - this.target) > jumpThreshold) controller.abort();
     for (const index of valid) {
       if (this.pending.size >= 2) break;
       if (!this.cache.has(index) && !this.pending.has(index) && !this.failed.has(index)) this.load(index);
     }
   }
 
+  waitForStop() {
+    const remaining = 65 - (performance.now() - this.lastChange);
+    if (remaining > 0) {
+      this.settleTimer = setTimeout(() => this.waitForStop(), Math.ceil(remaining));
+    } else {
+      this.settleTimer = 0;
+      this.velocity = 0;
+      this.schedule();
+    }
+  }
+
   async load(index) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => { if (epoch === this.epoch) this.failed.add(index); controller.abort(); }, 15000);
     const epoch = this.epoch;
+    const started = performance.now();
+    this.lastTransfer = started;
+    const timeout = setTimeout(() => { if (epoch === this.epoch) this.failed.add(index); controller.abort(); }, 15000);
     const config = this.config;
     this.pending.set(index, controller);
     let image;
@@ -213,23 +294,23 @@ export class ScrollSequence {
       const response = await fetch(this.frameURL(index), { signal: controller.signal, cache: 'force-cache' });
       if (!response.ok) throw new Error(`Frame ${index} unavailable`);
       const blob = await response.blob();
+      // More overlapping transfers on a slow link must not become a burst
+      // of simultaneous decodes. Keep the original two-bitmap working limit.
+      while (this.decoding.size >= 2 && !controller.signal.aborted) await Promise.race(this.decoding);
       if (controller.signal.aborted) return;
-      if ('createImageBitmap' in window) {
-        const width = Math.min(config.width, this.mode === 'mobile' ? 960 : 1440);
-        image = await createImageBitmap(blob, { resizeWidth: width, resizeHeight: Math.round(width * config.height / config.width) });
-      } else {
-        const url = URL.createObjectURL(blob);
-        try { image = new Image(); image.src = url; await image.decode(); } finally { URL.revokeObjectURL(url); }
-      }
+      const job = this.decode(blob, config);
+      const settled = job.catch(() => {});
+      this.decoding.add(settled);
+      try { image = await job; } finally { this.decoding.delete(settled); }
       if (this.destroyed || epoch !== this.epoch || controller.signal.aborted) { image.close?.(); return; }
+      const elapsed = Math.min(300, performance.now() - started);
+      this.loadMs = this.loadMs ? this.loadMs * .75 + elapsed * .25 : elapsed;
       const bytes = image.width * image.height * 4;
       this.evict(bytes);
       this.cache.set(index, { image, bytes });
       this.bytes += bytes;
       this.metrics.loads++;
       this.metrics.peakBytes = Math.max(this.metrics.peakBytes, this.bytes);
-      this.requestDraw();
-      this.reportInitialization();
     } catch (error) {
       if (error.name === 'AbortError') this.metrics.aborted++;
       else if (epoch === this.epoch) { this.failed.add(index); this.metrics.errors++; }
@@ -241,7 +322,22 @@ export class ScrollSequence {
     }
   }
 
+  async decode(blob, config) {
+    if ('createImageBitmap' in window) {
+      const width = Math.min(config.width, this.mode === 'mobile' ? 960 : 1440);
+      return createImageBitmap(blob, { resizeWidth: width, resizeHeight: Math.round(width * config.height / config.width) });
+    }
+    const url = URL.createObjectURL(blob);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return image;
+    } finally { URL.revokeObjectURL(url); }
+  }
+
   evict(incomingBytes) {
+    if (this.bytes + incomingBytes <= this.budget) return;
     const candidates = [...this.cache.keys()].sort((a, b) => Math.abs(b - this.target) - Math.abs(a - this.target));
     for (const index of candidates) {
       if (this.bytes + incomingBytes <= this.budget) break;
@@ -253,19 +349,31 @@ export class ScrollSequence {
   }
 
   resize() {
-    const rect = this.canvas.getBoundingClientRect();
+    if (this.reduced.matches) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    this.canvas.width = Math.max(1, Math.round(rect.width * dpr));
-    this.canvas.height = Math.max(1, Math.round(rect.height * dpr));
-    this.focusX = parseFloat(getComputedStyle(this.canvas).objectPosition) / 100 || 0.5;
+    const reel = Boolean(this.manifest?.starts);
+    const rect = reel ? null : this.canvas.getBoundingClientRect();
+    // Both inset reels include the complete hand and shadow at exactly 16:9.
+    const width = reel
+      ? Math.min(this.mobile.matches ? 960 : 1440, Math.round(this.canvas.clientWidth * dpr))
+      : Math.round(rect.width * dpr);
+    const height = reel ? Math.round(width * 9 / 16) : Math.round(rect.height * dpr);
+    if (!width || !height) return;
+    const focus = reel ? .5 : parseFloat(getComputedStyle(this.canvas).objectPosition) / 100 || .5;
+    if (this.canvas.width === width && this.canvas.height === height && this.focusX === focus) return;
+    this.focusX = focus;
+    if (this.canvas.width !== width) this.canvas.width = width;
+    if (this.canvas.height !== height) this.canvas.height = height;
     this.drawn = -1;
+    this.root.classList.remove('sequence-ready');
     this.requestDraw();
   }
 
   requestDraw() {
-    if (this.raf || this.destroyed || this.reduced.matches || !this.visible) return;
+    if (this.raf || this.destroyed || this.reduced.matches || !this.visible || document.hidden || this.inPlayground) return;
     this.raf = requestAnimationFrame(() => {
       this.raf = 0;
+      if (!this.visible || this.inPlayground || document.hidden) return;
       if (this.requestsPending) {
         this.requestsPending = false;
         this.scheduleRequests();
@@ -280,17 +388,29 @@ export class ScrollSequence {
 
   draw() {
     if (!this.cache.size) return;
-    let index = this.cache.has(this.target) ? this.target : [...this.cache.keys()].reduce((a, b) => Math.abs(a - this.target) <= Math.abs(b - this.target) ? a : b);
+    if (this.drawn === this.target) return;
+    let index = this.target;
+    if (!this.cache.has(index)) {
+      let distance = Infinity;
+      for (const candidate of this.cache.keys()) {
+        const gap = Math.abs(candidate - this.target);
+        if (gap < distance) { index = candidate; distance = gap; }
+      }
+    }
     if (this.drawn === index) return;
     const { image } = this.cache.get(index);
     const start = performance.now();
     const scale = Math.max(this.canvas.width / image.width, this.canvas.height / image.height);
     const width = image.width * scale, height = image.height * scale;
-    this.ctx.fillStyle = '#0b0d10';
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    // The full-screen hero is opaque. Keep the original matte on inset reels
+    // where subpixel alignment can leave a partially covered edge.
+    if (this.manifest.starts) {
+      this.ctx.fillStyle = '#0b0d10';
+      this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    }
     this.ctx.drawImage(image, (this.canvas.width - width) * this.focusX, (this.canvas.height - height) / 2, width, height);
+    if (this.drawn < 0) this.root.classList.add('sequence-ready');
     this.drawn = index;
-    this.root.classList.add('sequence-ready');
     this.reportInitialization();
     const elapsed = performance.now() - start;
     this.metrics.draws++;
@@ -298,7 +418,12 @@ export class ScrollSequence {
     this.metrics.maxDrawMs = Math.max(this.metrics.maxDrawMs, elapsed);
   }
 
-  stopRequests() { for (const controller of this.pending.values()) controller.abort(); }
+  stopRequests() {
+    clearTimeout(this.settleTimer);
+    this.settleTimer = 0;
+    this.lastChange = this.velocity = 0;
+    for (const controller of this.pending.values()) controller.abort();
+  }
 
   trimCache() {
     // Retain only the last rendered image when the scene leaves view.

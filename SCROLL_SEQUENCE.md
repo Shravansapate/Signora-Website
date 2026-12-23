@@ -2,7 +2,7 @@
 
 ## Integration
 
-The homepage uses `public/sora-hero.html`, `public/sequence.css`, `public/scroll-sequence.js` and `public/sequence-init.js`. The existing server inserts the hero into the homepage and loads local GSAP and ScrollTrigger only on that page. No framework migration or video element is required.
+The homepage uses `public/sora-hero.html`, `public/sequence.css`, `public/scroll-sequence.js` and `public/sequence-init.js`. The server inserts the hero into the homepage and loads local GSAP and ScrollTrigger once on each route with a sequence. Services and Meet SORA share the player. The playground imports Three.js on demand.
 
 `ScrollSequence` is an ES module with injected GSAP dependencies:
 
@@ -32,9 +32,11 @@ The imagery fills the viewport edge to edge behind the text at every breakpoint.
 
 ## Loading and memory
 
-The poster is server-rendered with high fetch priority. The component fetches a small JSON manifest, then prioritizes the current frame with up to two concurrent requests. It fills a nearby direction-aware window, coalesces scroll updates, frame scheduling, copy updates and canvas draws to one animation-frame callback, aborts obsolete requests and applies a 15-second per-frame timeout. Missing frames are skipped until reconfiguration; the nearest cached frame or poster remains visible. No full-sequence preload takes place.
+The server prioritizes the opening poster, shared player module and first manifest. During the opening overlay, CSS reserves the hero's scroll distance so native lazy loading can defer lower artwork. The player starts with two concurrent transfers and queues the exact frame plus up to three neighbors on each side. It coalesces scroll work, copy updates and drawing in one animation-frame callback.
 
-Decoded image cache budgets are 64 MiB desktop and 24 MiB mobile. `createImageBitmap` downsamples decoded frames to at most 1440 or 960 pixels wide. Map entries track width × height × 4 bytes. Eviction removes the farthest frames first and calls `ImageBitmap.close()`. Pending decode results are discarded after a generation change or destroy. The desired window never exceeds estimated cache capacity, so an idle scene cannot continually reload evicted frames. The fallback uses decoded HTML images and object URLs that are revoked after decoding.
+During continuous motion the player measures target velocity and load time, then requests a frame near the expected position at delivery. The lookahead is capped at 190 ms and 13% of the sequence. A slow connection can use up to four overlapping transfers per visible player unless Data Saver is enabled. At most two bitmaps decode at once. After 65 ms without another target change the player prioritizes the exact index and resumes the small local buffer. Requests time out after 15 seconds. On a failed request the nearest cached frame or poster stays visible.
+
+Decoded image cache budgets are 64 MiB desktop and 24 MiB mobile for the hero, and 40 MiB desktop and 16 MiB mobile for each secondary reel. `createImageBitmap` downsamples decoded frames to at most 1440 or 960 pixels wide. Map entries track width × height × 4 bytes. Eviction removes the farthest frames first and calls `ImageBitmap.close()`. Pending decode results are discarded after a generation change or destroy. The desired window never exceeds estimated cache capacity, so an idle scene cannot continually reload evicted frames. The fallback uses decoded HTML images and object URLs that are revoked after decoding.
 
 The published SORA, Services and Meet SORA sequences use display-sized WebP derivatives (1440×810 desktop; 960×540 mobile). Original source frames remain intact, and the build publishes only frames selected by each manifest.
 

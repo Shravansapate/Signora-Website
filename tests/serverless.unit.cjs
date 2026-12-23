@@ -65,6 +65,13 @@ test('Vercel function routes sitemap and rejects an invalid rewritten path',()=>
   assert.equal(request('/api/index?__signora_route=%2F%2Fexample.com').statusCode,400);
 });
 
+test('only successful public HTML gets the shared page cache policy',()=>{
+  for (const route of ['/', '/api/index?__signora_route=%2Fservices', '/sora', '/contact']) {
+    assert.match(request(route).headers['Cache-Control'], /max-age=0, s-maxage=300/);
+  }
+  assert.equal(request('/not-found').headers['Cache-Control'], 'no-store');
+});
+
 test('Vercel keeps HTML in the function and publishes browser assets as static files',()=>{
   const config=JSON.parse(fs.readFileSync(path.join(__dirname,'..','vercel.json'),'utf8'));
   assert.equal(typeof handleRequest,'function');

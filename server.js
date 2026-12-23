@@ -68,7 +68,6 @@ const preloaderBoot = `<script>
  };
  window.__signoraSequenceReady=(root,state)=>{
   if(root)sequences.set(root,state);
-  if(window.SignoraPreloader?.isActive())window.SignoraPreloader.sequenceState(root,state);
   window.dispatchEvent(new CustomEvent('signora:sequence-state',{detail:{root,state}}));
  };
  document.addEventListener('error',event=>{
@@ -79,6 +78,12 @@ const preloaderBoot = `<script>
   try{sessionStorage.setItem('signora-scroll-state',JSON.stringify({href:location.href,y:scrollY}))}catch{}
  });
  if(!shouldShow)return;
+ for(const family of ['michroma','space-grotesk']){
+  const font=document.createElement('link');
+  font.rel='preload';font.as='font';font.type='font/woff2';font.crossOrigin='anonymous';
+  font.href='/fonts/'+family+'-loader.woff2';
+  document.head.append(font);
+ }
  let savedY=scrollY;
  if(navigation?.type==='reload'){
   try{
@@ -155,12 +160,16 @@ function html(title,body,url,origin){
  const canonical=origin+url;
  const preview=origin+'/images/sora-story.webp';
  const pageTitle=esc(title)+' | Signora AI';
+ const manifest = body.match(/data-manifest="([^"]+)"/)?.[1];
+ const viewer = body.includes('<meet-sora');
  const schema={'@context':'https://schema.org','@type':'WebSite',name:'Signora AI',url:origin+'/',publisher:{'@type':'Organization',name:'Signora AI',url:origin+'/'}};
  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${pageTitle}</title>
 <meta name="description" content="${description}">
 <meta name="theme-color" content="#0b0d10">
 ${preloaderBoot}<link rel="stylesheet" href="/preloader.css"><script defer src="/preloader.js"></script>
+${manifest ? `<link rel="modulepreload" href="/scroll-sequence.js">
+<link rel="preload" as="fetch" crossorigin href="${manifest}">` : ''}
 ${Object.hasOwn(descriptions,url)?`
 <link rel="canonical" href="${canonical}">
 <meta property="og:type" content="website">
@@ -172,7 +181,13 @@ ${Object.hasOwn(descriptions,url)?`
 <meta property="og:image:alt" content="SORA standing in a sunlit courtyard">
 <meta name="twitter:card" content="summary_large_image">
 ${url==='/'?'<script type="application/ld+json">'+JSON.stringify(schema)+'</script>':''}`:'<meta name="robots" content="noindex">'}
-<link rel="stylesheet" href="/style.css">${url==='/solutions/chat'?'<script src="/app.js" defer></script>':''}<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script><script type="module" src="/brand.js"></script>${body.includes("data-sora-sequence") ? '<link rel="preload" href="/animations/sora/poster.webp" as="image" fetchpriority="high"><link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/sequence.css"><script src="/vendor/gsap.min.js" defer></script><script src="/vendor/ScrollTrigger.min.js" defer></script><script type="module" src="/sequence-init.js"></script>' : ''}<link rel="stylesheet" href="/brand.css">${body.includes("<meet-sora") ? '<link rel="stylesheet" href="/meet-sora.css">' : ""}</head><body>${preloaderMarkup}<a class="skip" href="#main">Skip to content</a>${nav}${body}${footer}</body></html>`}
+<link rel="stylesheet" href="/style.css">
+${url==='/solutions/chat'?'<script src="/app.js" defer></script>':''}
+${viewer ? '<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>' : ''}
+<script type="module" src="/brand.js"></script>
+${manifest ? '<script src="/vendor/gsap.min.js" defer></script><script src="/vendor/ScrollTrigger.min.js" defer></script>' : ''}
+${url==='/' ? '<link rel="preload" href="/animations/sora/poster.webp" as="image" fetchpriority="high"><link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/sequence.css"><script type="module" src="/sequence-init.js"></script>' : ''}
+<link rel="stylesheet" href="/brand.css">${viewer ? '<link rel="stylesheet" href="/meet-sora.css">' : ''}</head><body>${preloaderMarkup}<a class="skip" href="#main">Skip to content</a>${nav}${body}${footer}</body></html>`}
 const handleRequest=(req,res)=>{
  let url;
  try {
@@ -203,7 +218,11 @@ const handleRequest=(req,res)=>{
  const found=content(url);
  const body=found || ['Not found',page('404','Page not found',link('/','Return home ↗','text-link'))];
  const gzip=acceptsGzip(req);
- res.writeHead(found?200:404,{'Content-Type':'text/html; charset=utf-8','Vary':'Accept-Encoding',...(gzip?{'Content-Encoding':'gzip'}:{})});
+ // Public pages have no per-visitor content. API responses never reach this block.
+ const cachePage = found && (req.method==='GET' || req.method==='HEAD');
+ res.writeHead(found?200:404,{'Content-Type':'text/html; charset=utf-8','Vary':'Accept-Encoding',
+  'Cache-Control':cachePage ? 'public, max-age=0, s-maxage=300, stale-while-revalidate=60' : 'no-store',
+  ...(gzip?{'Content-Encoding':'gzip'}:{})});
  if(req.method==='HEAD')return res.end();
  const document=html(...body,url,origin);
  if(!gzip)return res.end(document);

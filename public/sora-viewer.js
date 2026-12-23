@@ -10,6 +10,7 @@ export class SoraViewer {
   this.status=root.querySelector('.viewer-status'); this.events=new AbortController();
   this.reduced=matchMedia('(prefers-reduced-motion: reduce)');
   this.disposed=false; this.visible=true; this.epoch=0;
+  this.detachedTextures=new WeakMap();
  }
  async init() {
   try {
@@ -18,6 +19,9 @@ export class SoraViewer {
    this.renderer.setClearColor(0x000000,0);
    this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=.85;
    this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+   // The key light and floor are fixed. Only model or pose changes cast
+   // a new shadow, so orbit and zoom can reuse the existing shadow map.
+   this.renderer.shadowMap.autoUpdate=false;
    this.host.append(this.renderer.domElement);
    this.scene=new THREE.Scene();
    this.camera=new THREE.PerspectiveCamera(34,1,.1,100);
@@ -74,7 +78,11 @@ export class SoraViewer {
    this.model=gltf.scene;this.clips=gltf.animations;
    this.model.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;
     for(const material of (Array.isArray(object.material)?object.material:[object.material])){
-     if(material.name.includes('Ivory_Ceramic')){material.roughnessMap=null;material.metalnessMap=null;material.roughness=.48;material.metalness=.06;}
+     if(material.name.includes('Ivory_Ceramic')){
+      if(material.roughnessMap || material.metalnessMap)
+       this.detachedTextures.set(material,[material.roughnessMap,material.metalnessMap].filter(Boolean));
+      material.roughnessMap=null;material.metalnessMap=null;material.roughness=.48;material.metalness=.06;
+     }
      if(material.name.includes('Lime_')){material.emissiveIntensity=.9;material.toneMapped=false;}
     }
    }});
@@ -94,7 +102,7 @@ export class SoraViewer {
    this.invalidate();
   }catch(error){if(epoch!==this.epoch||this.disposed)return;this.root.classList.remove('viewer-loading');this.status.textContent='SORA couldn’t load. Please try the playground again.';throw error;}
  }
- reset(){this.camera.position.set(.8,2.1,7.7);this.controls.target.set(0,1.85,0);this.controls.update();this.invalidate();}
+ reset(){this.camera.position.set(.8,2.1,7.7);this.controls.target.set(0,1.85,0);this.controls.update();this.renderer.shadowMap.needsUpdate=true;this.invalidate();}
  action(action){
   if(action==='reset'){this.root.querySelector('[data-sora-gesture]').value='';delete this.root.dataset.gesture;this.mixer?.stopAllAction();this.animationEnd=0;this.reset();this.status.textContent='View reset.';return;}
   if(action==='left'||action==='right'){
@@ -110,13 +118,51 @@ export class SoraViewer {
   const clip=this.clips?.find(clip=>clip.name===name);if(!clip)return;
   this.mixer.stopAllAction();const action=this.mixer.clipAction(clip);action.reset().setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;action.play();
   this.root.dataset.gesture=name;
+  this.renderer.shadowMap.needsUpdate=true;
   this.status.textContent=`SORA: ${name.toLowerCase()}. Character expression, not sign language.`;
   if(this.reduced.matches){this.mixer.update(clip.duration*.55);this.animationEnd=0;}else this.animationEnd=performance.now()+clip.duration*1000;
   this.lastTime=performance.now();this.invalidate();
  }
- resize(){if(!this.renderer)return;const rect=this.host.getBoundingClientRect();this.renderer.setSize(Math.max(rect.width,1),Math.max(rect.height,1),false);this.camera.aspect=Math.max(rect.width,1)/Math.max(rect.height,1);this.camera.updateProjectionMatrix();this.invalidate();}
- invalidate(){if(this.raf||this.disposed||!this.visible||document.hidden||!this.renderer)return;this.raf=requestAnimationFrame(time=>{this.raf=0;if(this.animationEnd){this.mixer?.update(Math.min((time-(this.lastTime||time))/1000,.05));this.lastTime=time;if(time>=this.animationEnd)this.animationEnd=0;}this.renderer.render(this.scene,this.camera);if(this.animationEnd>time)this.invalidate();});}
+ resize(){
+  if(!this.renderer||this.disposed)return;
+  const {width,height}=this.host.getBoundingClientRect();
+  if(!width||!height||(width===this.width&&height===this.height))return;
+  this.width=width;this.height=height;
+  this.renderer.setSize(width,height,false);
+  this.camera.aspect=width/height;this.camera.updateProjectionMatrix();this.invalidate();
+ }
+ invalidate(){
+  if(this.raf||this.disposed||!this.visible||document.hidden||!this.model)return;
+  this.raf=requestAnimationFrame(time=>{
+   this.raf=0;
+   if(this.animationEnd){
+    this.mixer.update(Math.max(0,Math.min((time-(this.lastTime||time))/1000,.05)));
+    this.lastTime=time;
+    this.renderer.shadowMap.needsUpdate=true;
+    if(time>=this.animationEnd)this.animationEnd=0;
+   }
+   this.renderer.render(this.scene,this.camera);
+   if(this.animationEnd>time)this.invalidate();
+  });
+ }
  pause(){cancelAnimationFrame(this.raf);this.raf=0;this.lastTime=performance.now();}
- disposeModel(model){const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();model.traverse(object=>{if(object.geometry)geometries.add(object.geometry);if(object.skeleton)skeletons.add(object.skeleton);for(const material of object.material?(Array.isArray(object.material)?object.material:[object.material]):[]){materials.add(material);for(const value of Object.values(material))if(value?.isTexture)textures.add(value);}});skeletons.forEach(skeleton=>skeleton.dispose());textures.forEach(texture=>{texture.dispose();texture.source?.data?.close?.();});materials.forEach(material=>material.dispose());geometries.forEach(geometry=>geometry.dispose());}
+ disposeModel(model){
+  const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set();
+  model.traverse(object=>{
+   if(object.geometry)geometries.add(object.geometry);
+   if(object.skeleton)skeletons.add(object.skeleton);
+   if(!object.material)return;
+   for(const material of Array.isArray(object.material)?object.material:[object.material]){
+    materials.add(material);
+    for(const value of Object.values(material))if(value?.isTexture)textures.add(value);
+    for(const texture of this.detachedTextures.get(material)||[])textures.add(texture);
+    this.detachedTextures.delete(material);
+   }
+  });
+  skeletons.forEach(skeleton=>skeleton.dispose());
+  textures.forEach(texture=>{texture.dispose();texture.source?.data?.close?.();});
+  materials.forEach(material=>material.dispose());
+  geometries.forEach(geometry=>geometry.dispose());
+ }
  destroy(){if(this.disposed)return;this.disposed=true;this.epoch++;this.pause();this.events.abort();this.manager?.abort();this.observer?.disconnect();this.intersection?.disconnect();this.controls?.dispose();this.mixer?.stopAllAction();if(this.scene)this.disposeModel(this.scene);this.environment?.dispose();this.renderer?.dispose();this.renderer?.forceContextLoss();this.renderer?.domElement.remove();this.root.classList.remove('viewer-ready');}
 }

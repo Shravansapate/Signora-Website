@@ -34,12 +34,10 @@ class Greeting extends ScrollSequence {
     this.track.classList.toggle('scrub', (standalone || !this.short.matches) && !this.reduced.matches);
     if (this.reduced.matches) {
       this.root.classList.remove('inviting');
+      this.reportInitialization();
       return;
     }
-    this.mode = this.mobile.matches ? 'mobile' : 'desktop';
-    this.config = this.manifest[this.mode];
-    this.budget = (this.mobile.matches ? 16 : 40) * 1024 * 1024;
-    this.resize();
+    this.configureReel();
     const stacked = this.short.matches && !standalone;
     const state = { progress: 0 };
     this.tween = this.gsap.to(state, {
@@ -57,7 +55,7 @@ class Greeting extends ScrollSequence {
     });
     this.progress = this.tween.scrollTrigger.progress || 0;
     this.seek(this.progress);
-    this.ScrollTrigger.refresh();
+    this.schedule();
   }
 
   seek(p) {
@@ -70,15 +68,6 @@ class Greeting extends ScrollSequence {
     this.root.classList.toggle('inviting', p >= .8);
   }
 
-  select(source) {
-    this.source = source;
-    const index = this.manifest.starts.findLastIndex(start => start <= source);
-    if (index !== this.target) this.direction = index > this.target ? 1 : -1;
-    this.target = index;
-    this.schedule();
-    this.requestDraw();
-  }
-
   frameURL(index) {
     if (index === 0) return this.mode === 'mobile'
       ? '/frames/meet-sora/mobile/poster.webp'
@@ -88,18 +77,6 @@ class Greeting extends ScrollSequence {
 
   schedule() {
     if (!this.inPlayground) super.schedule();
-  }
-
-  resize() {
-    const width = Math.min(this.mobile.matches ? 960 : 1440,
-      Math.round(this.canvas.clientWidth * Math.min(devicePixelRatio,1.5)));
-    if (!width || this.canvas.width === width) return;
-    this.canvas.width = width;
-    this.canvas.height = Math.round(width*9/16);
-    this.focusX = .5;
-    this.drawn = -1;
-    this.root.classList.remove('sequence-ready');
-    this.requestDraw();
   }
 
   togglePreview() {
@@ -132,10 +109,11 @@ class Greeting extends ScrollSequence {
     this.watch.hidden = active || !this.config;
     this.stopPreview();
     if (active) {this.stopRequests();this.trimCache()}
-    else if (this.config) this.seek(this.progress);
+    else if (this.config) { this.seek(this.progress); this.schedule(); }
   }
 
   destroy() {
+    this.layoutObserver.disconnect();
     this.short.removeEventListener('change',this.onMode);
     this.stopPreview();
     this.track.classList.remove('scrub');
@@ -172,7 +150,7 @@ class MeetSora extends HTMLElement {
       };
       window.addEventListener('scroll',()=>{
         // A pending browser scroll event may arrive after focusing the button.
-        if (Math.abs(scrollY-player.previewTop)>3) resumeScroll();
+        if (player.preview && Math.abs(scrollY-player.previewTop)>3) resumeScroll();
       },{...options,passive:true});
       document.addEventListener('visibilitychange',()=>{if(document.hidden) resumeScroll()},options);
     } else {

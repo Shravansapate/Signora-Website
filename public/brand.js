@@ -43,7 +43,8 @@ function setupNavigation(header) {
    const rect=el.getBoundingClientRect();
    return rect.top<edge && rect.bottom>0;
   });
-  header.dataset.theme=overLight?'light':'dark';
+  const theme=overLight?'light':'dark';
+  if(header.dataset.theme!==theme)header.dataset.theme=theme;
   if(current===section)return;
   current=section;
   const route=home?[...routes].find(([selector])=>section.matches(selector))?.[1]:location.pathname.startsWith('/solutions/') || location.pathname==='/industries'?'/solutions':location.pathname;
@@ -54,32 +55,50 @@ function setupNavigation(header) {
  }
  function observe() {
   observer?.disconnect();
+  const y=scrollY;
+  if(window.IntersectionObserver){
+   const bottom=Math.max(0,document.documentElement.clientHeight-header.offsetHeight-2);
+   observer=new IntersectionObserver(selectSection,{rootMargin:'0px 0px -'+bottom+'px 0px',threshold:[0,.001]});
+   sections.forEach(el=>observer.observe(el));
+  }
   selectSection();
-  if(!window.IntersectionObserver)return;
-  const edge=header.offsetHeight;
-  const bottom=Math.max(0,document.documentElement.clientHeight-edge-2);
-  observer=new IntersectionObserver(selectSection,{rootMargin:'0px 0px -'+bottom+'px 0px',threshold:[0,.001]});
-  sections.forEach(el=>observer.observe(el));
+  setDepth(y);
  }
- function updateDepth(){
-  raf=0;
-  const next=home?Math.min(1,Math.max(0,scrollY/150)):1;
+ function setDepth(y){
+  const next=home?Math.min(1,Math.max(0,y/150)):1;
   if(next!==depth){
    depth=next;
    header.style.setProperty('--depth',depth.toFixed(3));
   }
-  if(!observer)selectSection();
  }
- const schedule=()=>{if(!raf)raf=requestAnimationFrame(updateDepth)};
- window.addEventListener('scroll',schedule,{...options,passive:true});
+ const schedule=()=>{
+  if(raf || (observer && depth===1 && scrollY>=150))return;
+  raf=requestAnimationFrame(()=>{
+   raf=0;
+   const y=scrollY;
+   if(!observer)selectSection();
+   setDepth(y);
+  });
+ };
+ // The glass only changes within the first 150px of the homepage.
+ if(home || !window.IntersectionObserver)window.addEventListener('scroll',schedule,{...options,passive:true});
  window.addEventListener('resize',observe,options);
- window.addEventListener('pageshow',()=>{observe();updateDepth()},options);
+ window.addEventListener('pageshow',event=>{if(event.persisted)observe()},options);
  window.addEventListener('pagehide',event=>{
   if(event.persisted)return;
   events.abort();observer?.disconnect();cancelAnimationFrame(raf);
  },options);
- observe();
- updateDepth();
+ // During the opening overlay, let the browser perform its first layout
+ // before reading section bounds. Internal navigation stays synchronous.
+ if(document.documentElement.classList.contains('preloader-active') && window.ResizeObserver){
+  const initialLayout=new ResizeObserver(()=>{
+   initialLayout.disconnect();
+   if(!events.signal.aborted)observe();
+  });
+  initialLayout.observe(header);
+ }else{
+  observe();
+ }
 }
 setupNavigation(document.querySelector('.header'));
 
