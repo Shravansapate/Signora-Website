@@ -33,7 +33,7 @@ export class ScrollSequence {
     this.epoch = 0;
     this.visible = true;
     this.destroyed = false;
-    this.metrics = { draws: 0, totalDrawMs: 0, maxDrawMs: 0, loads: 0, errors: 0, aborted: 0, peakBytes: 0 };
+    this.metrics = { draws: 0, loads: 0, errors: 0, aborted: 0, peakBytes: 0 };
     this.mobile = matchMedia('(max-width: 767px)');
     this.reduced = matchMedia('(prefers-reduced-motion: reduce)');
     this.onMode = () => this.configure();
@@ -399,7 +399,6 @@ export class ScrollSequence {
     }
     if (this.drawn === index) return;
     const { image } = this.cache.get(index);
-    const start = performance.now();
     const scale = Math.max(this.canvas.width / image.width, this.canvas.height / image.height);
     const width = image.width * scale, height = image.height * scale;
     // The full-screen hero is opaque. Keep the original matte on inset reels
@@ -409,13 +408,11 @@ export class ScrollSequence {
       this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     }
     this.ctx.drawImage(image, (this.canvas.width - width) * this.focusX, (this.canvas.height - height) / 2, width, height);
-    if (this.drawn < 0) this.root.classList.add('sequence-ready');
+    const firstDraw = this.drawn < 0;
+    if (firstDraw) this.root.classList.add('sequence-ready');
     this.drawn = index;
-    this.reportInitialization();
-    const elapsed = performance.now() - start;
+    if (firstDraw) this.reportInitialization();
     this.metrics.draws++;
-    this.metrics.totalDrawMs += elapsed;
-    this.metrics.maxDrawMs = Math.max(this.metrics.maxDrawMs, elapsed);
   }
 
   stopRequests() {
